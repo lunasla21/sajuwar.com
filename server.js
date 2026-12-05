@@ -1176,26 +1176,27 @@ async function handleAnalyze(req, res) {
         "지정된 번호와 제목을 각 장 첫 줄에 정확히 출력한다. 하위 항목은 숫자 번호 대신 [소제목] 형식으로 표시한다. 각 장은 충분한 설명과 여러 문단으로 작성하며 제목 뒤에 지시문을 그대로 붙이지 않는다."
       ].join("\n");
       const baseChapters = [
-        "1. 나의 원국 전장", "2. 월령과 일간의 생존 방식", "3. 오행 세력의 주도권과 충돌",
-        "4. 천간과 지지의 상호작용", "5. 반복되는 십성과 인생 패턴",
-        "6. 강한 세력을 따를 것인가 제어할 것인가", "7. 타고난 사회적 경제적 경쟁력",
-        "8. 숨겨진 무기 창고", "9. 무기별 발동 조건과 부작용",
-        "10. 인생 전체 대운 지도", "11. 현재 대운 심층 분석", "12. 다음 대운과 교운 전략",
+        "1. 나의 원국 전장과 핵심 무기", "2. 월령과 일간의 전투 조건", "3. 오행 군단의 동맹과 충돌",
+        "4. 천간과 지지의 무기 운용 구조", "5. 십성별 실전 경쟁력",
+        "6. 강한 군단을 따를 것인가 제어할 것인가", "7. 원국의 승부 조건과 보조 무기",
+        "8. 숨겨진 무기 창고", "9. 무기별 해금 조건과 사용 금지 조건",
+        "10. 인생 전체 대운 스위치 지도", "11. 현재 대운의 활성 무기", "12. 다음 대운의 무기 교체와 지속성",
         "13. "+currentYear+"년 현재 전장"
       ];
-      const yearly = annualFacts.map((y,i)=>(14+i)+". "+y.year+"년 "+y.ganji+" 연간 전장 전략");
-      const lastChapters = ["24. 재물 전장","25. 직업 전장","26. 사업 전장","27. 인연 전장","28. 성장 전장","29. 이동 전장","30. 10년 전장 전략 로드맵","31. 최종 전쟁 명령"];
+      const yearly = annualFacts.map((y,i)=>(14+i)+". "+y.year+"년 "+y.ganji+" 무기 발동 전략");
+      const lastChapters=["24. 재물 전장","25. 직업 전장","26. 사업 전장","27. 인연 전장","28. 성장 전장","29. 이동 전장","30. 10년 무기 발동 로드맵","31. 최종 전쟁 명령"];
       const yearlyFields=["핵심 전략","대운과 세운","발동 무기","재물과 사업","직업과 사회생활","인연과 관계","올해의 전쟁 명령"];
+      const weaponFields=["핵심 무기","원국 위치","대운 스위치","세운 타이밍","발동 근거","제약 조건","지속성","현실 행동"];
       const specs=[...baseChapters,...yearly,...lastChapters].map((title,i)=>{
         const n=i+1;
-        let min=1000,goal="1300~1700",instruction="명리 근거, 실제 작용 조건, 현실 사례와 실행 방법을 구분하여 심층 분석한다.";
-        if(n===8||n===9){min=1500;goal="1900~2300";instruction="원국에 있는 실제 지장간을 위치와 십성별로 구분한다. 각각의 무기 이름, 보유 위치, 활성화 조건, 대운·세운 간지, 직업·재물·관계에서의 활용 및 부작용을 구체적으로 설명한다.";}
-        if(n===10){min=Math.max(1800,cycles.length*650);goal=String(Math.max(2200,cycles.length*850))+"자 이상";instruction="제공된 모든 대운을 [연령 / 연도 / 실제 간지] 소제목으로 각각 독립 분석한다. 매 대운 최소 650자, 천간·지지 작용, 원국과 지장간의 활성·제어 조건, 현실 전략, 다음 대운과 차이를 설명한다.";}
-        if(n===11||n===12){min=1800;goal="2200~2700";instruction="해당 대운의 천간 및 지지 각각의 작용, 원국과 지장간의 연결, 교운 전후 변화, 재물·일·관계에 미치는 조건부 영향과 구체적인 행동 전략을 깊게 분석한다.";}
-        if(n>=13&&n<=23){min=1500;goal="1800~2300";instruction="반드시 다음 7개 소제목을 정확한 [소제목] 형식으로 독립된 줄에 작성: "+yearlyFields.join(", ")+". [핵심 전략] 바로 다음에 공격·확장·방어·준비·전환 중 하나를 명시하고 근거를 설명한다. 실제 대운 간지와 세운 천간 십성, 지지와 원국의 작용, 지장간 발동 조건, 분야별 현실 적용과 주의점, 이전 연도와 다른 점을 구체적으로 설명한다. 모든 소제목에 최소 두 문장씩 쓴다.";}
-        if(n>=24&&n<=29){min=1000;goal="1300~1700";instruction="이 분야에서 향후 10년의 구체적 연도와 간지, 활용할 무기와 대운 조건을 연결한다. 유리한 조건과 제한 조건, 실제 준비 행동, 피해야 할 선택을 분리한다.";}
-        if(n===30){min=900;goal="1200~1700";instruction="10개 연도를 모두 한 줄씩 연도·간지·전략 유형·발동 무기·실제 행동 순서로 정리하고 전략의 연속성을 설명한다. 번호 목록 대신 [연도] 소제목을 사용한다. 이미 검수된 연도별 전략을 변경하지 않는다.";}
-        if(n===31){min=850;goal="1100~1500";instruction="앞의 원국·무기·대운·세운 분석과 일관되게 핵심 무기, 발동 조건, 우선순위 및 지금부터 실행할 행동을 정리한다.";}
+        let min=650,goal="850~1100",instruction="원국 자체의 성격풀이를 반복하지 않는다. 이 장의 판단이 어떤 무기를 언제 활용할 수 있는지에 연결되는 근거를 설명한다. 실제 간지와 위치를 사용한다.";
+        if(n===8||n===9){min=1500;goal="1800~2400";instruction="실제 원국 지장간마다 천간 글자와 십성, 원국 위치, 대운 스위치 간지와 연도 범위, 세운 발동 후보 연도, 제약 조건을 독립적으로 제시한다. [무기 해금표] 아래 각 무기를 별도 문단으로 쓰고 잠복·준비·발동·제어 상태를 조건부로 판단한다. 단순 동일 오행이 들어왔다고 해금 확정하지 않는다.";}
+        if(n===10){min=Math.max(1800,cycles.length*650);goal=String(Math.max(2200,cycles.length*850));instruction="모든 계산 대운을 [연령 / 연도 / 간지]별 독립 분석. 무기의 해금과 억제, 이전 대운 대비 변화, 천간과 지지 각각의 작용, 다음 대운에서 성과를 지속할 조건을 밝힌다. 과거 사건은 가정하지 않는다.";}
+        if(n===11||n===12){min=1600;goal="2000~2500";instruction="현재 또는 다음 대운의 핵심·보조 무기, 원국 위치, 천간 투출 및 지지 상호작용, 세운 실행 후보 연도, 발동과 제어 조건, 이전·다음 대운에서의 지속성, 실제 행동을 독립적으로 분석한다.";}
+        if(n>=13&&n<=23){min=1600;goal="2000~2500";instruction="다음 소제목을 정확히 독립 줄에 작성: "+yearlyFields.join(", ")+". [핵심 전략] 다음에 공격·확장·방어·준비·전환 중 하나를 명시. [발동 무기] 안에는 "+weaponFields.map(x=>"["+x+"]").join(", ")+"를 모두 독립 줄로 포함한다. [핵심 무기]는 첫 줄에 실제 원국 글자 한자와 십성 및 무기 이름, 없으면 '직접 해금 근거 부족'이라고 명시한다. [원국 위치]는 실제 주와 지장간, [대운 스위치]는 실제 대운 간지와 연도 범위, [세운 타이밍]은 실제 해당 연도와 간지, [발동 근거]는 투출·통근·생극·합충형해파 중 실제 성립 관계, [제약 조건]은 무기를 쓰지 말아야 하는 조건, [지속성]은 다음 대운에서 유지 가능한지, [현실 행동]은 검증 가능한 행동. 무기와 시기를 첫머리에서 명확히 답한다. 동일 오행만으로 발동을 확정하지 않고 원국에 없는 무기는 외부 지원군으로 구별한다. 각 분야는 해당 연도 특유의 근거와 실행 조건을 설명한다.";}
+        if(n>=24&&n<=29){min=950;goal="1200~1600";instruction="분야별로 가장 주목할 실제 연도 2~3개와 주의할 연도를 비교한다. 무기 글자와 십성, 대운과 세운의 연결, 현실 실행 및 지속성 조건을 반드시 함께 설명한다. 연도별 검수 결과와 일치해야 한다.";}
+        if(n===30){min=900;goal="1300~1800";instruction="검수된 10개 연도 각각에 연도·간지·전략 유형·핵심 무기·해금 근거·제약·실행 행동을 정리한다. 전략을 새로 만들어내지 말고 제공된 연간 분석을 그대로 연결한다.";}
+        if(n===31){min=850;goal="1100~1500";instruction="핵심 무기별 최초 준비 시기, 실제 실행 후보 시기, 유지 및 방어 시기를 종합하고 즉시 할 행동을 정리한다. 원국 설명 반복 금지.";}
         return {title,n,min,goal,instruction};
       });
       const results=[];
@@ -1209,6 +1210,7 @@ async function handleAnalyze(req, res) {
         if(spec.n>=13&&spec.n<=23){
           for(const field of yearlyFields)if(!body.includes("["+field+"]"))return "필수 항목 누락: "+field;
           if(!/\[핵심 전략\]\s*[:：]?\s*(공격|확장|방어|준비|전환)/.test(body))return "전략 유형 누락";
+          for(const field of weaponFields)if(!body.includes("["+field+"]"))return "무기 발동 근거 누락: "+field;
         }
         if(spec.n===10)for(const d of cycles)if(!body.includes(d.ganji)||!body.includes(String(d.startYear)))return "대운 구간 누락: "+d.ganji;
         if(spec.n===30)for(const y of annualFacts)if(!body.includes(String(y.year)))return "로드맵 연도 누락: "+y.year;
@@ -1230,15 +1232,15 @@ async function handleAnalyze(req, res) {
           throw Error("마스터북 챕터 검수 실패: "+spec.n+" "+feedback);
         };
         // Generate independent chapters concurrently, then synthesize the final roadmap from the validated reading.
-        for(let offset=0;offset<29;offset+=5){
-          const batch=specs.slice(offset,Math.min(offset+5,29));
+        for(let offset=0;offset<23;offset+=5){
+          const batch=specs.slice(offset,Math.min(offset+5,23));
           results.push(...await Promise.all(batch.map(spec=>generate(spec))));
         }
-        const annualSummary=results.slice(12,23).map(ch=>ch.split("\n").slice(0,9).join("\n")).join("\n\n");
-        results.push(...await Promise.all(specs.slice(29).map(spec=>generate(spec,"[검수된 연도별 전략]\n"+annualSummary))));
+        const annualSummary=results.slice(12,23).map(ch=>ch.split("\n").filter((line,i,arr)=>i===0||/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(line)||i>0&&/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(arr[i-1])).join("\n")).join("\n\n");
+        for(let offset=23;offset<31;offset+=4)results.push(...await Promise.all(specs.slice(offset,offset+4).map(spec=>generate(spec,"[검수된 연도별 전략]\n"+annualSummary))));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
-        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v2",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
+        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v3",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
         if(paidReport&&paidUser)orderStore.saveReportCache({user_id:paidUser.id,product_id:paidProductId,profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},response,ttl_ms:10*365*24*60*60*1000});
         return res.json(response);
       } catch(error){
