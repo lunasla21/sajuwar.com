@@ -932,8 +932,9 @@ async function handleAnalyze(req, res) {
   try {
     const { name, birth, time, gender, calendarType, paidReport, birthCountry = "KR", birthRegion = "서울" } = req.body;
     const timeUnknown = req.body?.timeUnknown === true;
-    const requestedProductId = String(req.body?.product_id || "premium_report");
+    const requestedProductId = String(req.body?.product_id || (paidReport ? "" : "premium_report"));
     const reportProductIds = ["premium_report", "premium_ai_report", "master_intelligence_report"];
+    if(paidReport && !reportProductIds.includes(requestedProductId)) return res.status(400).json({result:"구매한 리포트 상품을 정확히 선택해주세요."});
     const paidProductId = reportProductIds.includes(requestedProductId)
       ? requestedProductId
       : "premium_report";
