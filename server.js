@@ -1224,10 +1224,18 @@ async function handleAnalyze(req, res) {
             let completion;
             try{completion=await client.chat.completions.create({
               model:"gpt-4.1-mini",temperature:0.4,max_tokens:6500,
-              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n첫 줄 제목을 정확히 복사하고 본문만 작성한다.\n"+extra+"\n"+feedback}]
+              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n제목은 서버에서 삽입한다. 제목 없이 본문만 작성한다.\n"+extra+"\n"+feedback}]
             },{timeout:150000,maxRetries:0});}
             catch(error){feedback="이전 생성 요청 오류. 동일 항목을 다시 작성한다.";if(attempt===3)throw error;continue;}
-            const output=String(completion.choices?.[0]?.message?.content||"").trim().replace(/^\s*#{1,6}\s*/,"").replace(/\*\*/g,"");
+            const raw=String(completion.choices?.[0]?.message?.content||"").trim().replace(/\*\*/g,"");
+            const lines=raw.split(/\r?\n/);
+            const first=(lines[0]||"").replace(/^\s*#{1,6}\s*/,"").trim();
+            const isSub=typeof spec.n==="string"&&spec.n.startsWith("10-");
+            // Titles are application metadata, not a reason to reject otherwise valid analysis.
+            if(first===spec.title || (isSub && first.length<150 && /대운|[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/.test(first) && (/^\[|^\d|^#/.test(lines[0])||first.length<65))) lines.shift();
+            else if(!isSub && /^\d{1,2}[.)、]\s*/.test(first)) lines.shift();
+            const body=lines.join("\n").trim();
+            const output=spec.title+"\n"+body;
             const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec);
             if(!issue)return output;
             feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 항목 전체를 다시 집필한다.";
