@@ -36,7 +36,7 @@
 .pdf-sheet .pillar-glyphs strong{font-size:42px}
 .pdf-sheet .report-intro{padding:10px;color:#e1dbcf}
 </style>
-  <link rel="stylesheet" href="/battlefield-report.css">
+  <link rel="stylesheet" href="/battlefield-report.css?v=master2">
 </head>
 <body>
   <main class="page">
@@ -61,12 +61,12 @@
     <section class="state generating hidden" id="generating"><div class="generate-scene"><img src="assets/report-strategist-female-v1.png" alt="리포트를 생성하는 여성 전략관"><div class="scan"></div><div class="generate-copy"><p class="eyebrow">AI STRATEGY ENGINE · ACTIVE</p><h1>당신의 인생 신호를<br>전략으로 변환합니다.</h1><p class="lead" id="generateStatus">원국 좌표를 연결하는 중입니다.</p><div class="progress"><i id="progressBar"></i></div><div class="progress-text" id="progressText">12%</div></div></div></section>
     <section class="report hidden" id="report">
       <div class="report-cover"><p class="eyebrow" id="reportLevel">STRATEGY REPORT</p><h1 id="reportTitle">나의 전략 리포트</h1><p class="lead">언제든 마이페이지에서 다시 열어볼 수 있습니다.</p><div class="birth-profile"><div><span>이름</span><strong id="metaName">—</strong></div><div><span>생년월일</span><strong id="metaBirth">—</strong></div><div><span>태어난 시간</span><strong id="metaTime">—</strong></div><div><span>달력 · 성별</span><strong id="metaType">—</strong></div></div><p class="profile-help">입력 정보가 다르면 만세력도 달라집니다. 수정이 필요하면 <a href="/support">고객지원</a>으로 요청해주세요.</p></div>
-      <article class="report-body" id="reportBody"></article>
+      <div id="masterUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 구매권한으로 심층 분석과 전용 디자인이 강화된 마스터북을 다시 생성할 수 있습니다. 기존 리포트는 새 리포트 완성 전까지 유지됩니다.</p><button type="button" class="button" id="masterUpgradeButton" style="width:100%">개선판 무료 생성</button></div><article class="report-body" id="reportBody"></article>
       <div class="report-actions"><button type="button" id="pdfButton">PDF로 저장</button><a id="myPageLink" href="/mypage.html" target="_self">마이페이지</a></div><p id="pdfStatus" role="status" style="color:#e5c58c;line-height:1.7"></p><a id="pdfLink" hidden style="display:block;text-decoration:underline;padding:12px 0;color:#e5c58c">PDF 파일 열기 / 다운로드</a>
     </section>
   </main>
   <script src="/site-core.js"></script>
-  <script src="/battlefield-report.js"></script>
+  <script src="/battlefield-report.js?v=master2"></script>
   <script>
     const products={
       premium_report:{level:"LEVEL 01 · QUICK REPORT",title:"1,000원 사주 · 내 사주 전장 열기"},
@@ -90,7 +90,7 @@
       savedBirthLocation={birthCountry:profile.birthCountry,birthRegion:profile.birthRegion};
     });
     document.getElementById("timeUnknown").addEventListener("change",event=>{document.getElementById("time").disabled=event.target.checked});
-    function renderReport(data,profile){currentProfile=profile||{};document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
+    function renderReport(data,profile){currentProfile=profile||{};if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfFile=null;pdfUrl=null;document.getElementById("pdfLink").hidden=true;pdfButton.textContent="PDF로 저장";pdfStatus.textContent="";document.getElementById("masterUpgrade").hidden=!(productId==="master_intelligence_report"&&data.report_version!=="master-battlebook-v2");document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
     async function initialize(){if(!authToken){location.href=`/login.html?return=${encodeURIComponent(`/report-view.html?product=${productId}`)}`;return}const check=await fetch(`/api/purchases/check?product_id=${encodeURIComponent(productId)}`,{headers:headers()});const access=await check.json();if(!access.active){show("waiting");clearTimeout(accessPoll);accessPoll=setTimeout(initialize,10000);return}clearTimeout(accessPoll);const cachedResponse=await fetch(`/api/my/report?product_id=${encodeURIComponent(productId)}`,{headers:headers()});if(cachedResponse.ok){const cached=await cachedResponse.json();renderReport(cached.response,cached.profile);return}fillProfile();show("profile")}
     document.getElementById("generateButton").addEventListener("click",async()=>{const profile={name:document.getElementById("name").value.trim(),birth:document.getElementById("birth").value,time:document.getElementById("timeUnknown").checked?"12:00":document.getElementById("time").value,timeUnknown:document.getElementById("timeUnknown").checked,...savedBirthLocation,calendarType:document.getElementById("calendarType").value,gender:document.getElementById("gender").value};if(!profile.name||!profile.birth||!profile.time||!profile.gender){alert("이름, 생년월일, 태어난 시간, 성별을 확인해주세요.");return}localStorage.setItem("sajuwar_report_profile",JSON.stringify(profile));show("generating");let progress=12;const statuses=["원국 좌표를 연결하는 중입니다.","오행의 세력을 분석하는 중입니다.","대운과 세운의 교차점을 찾고 있습니다.","현실 전략을 작성하는 중입니다.","리포트를 최종 검수하고 있습니다."];const timer=setInterval(()=>{progress=Math.min(94,progress+3);document.getElementById("progressBar").style.width=progress+"%";document.getElementById("progressText").textContent=progress+"%";document.getElementById("generateStatus").textContent=statuses[Math.min(statuses.length-1,Math.floor(progress/20))]},900);try{const response=await fetch("/analyze",{method:"POST",headers:headers(),body:JSON.stringify({...profile,paidReport:true,product_id:productId})});const data=await response.json();if(!response.ok)throw new Error(data.result||data.error||"리포트 생성에 실패했습니다.");clearInterval(timer);document.getElementById("progressBar").style.width="100%";document.getElementById("progressText").textContent="100%";setTimeout(()=>renderReport(data,profile),450)}catch(error){clearInterval(timer);alert(error.message);show("profile")}});
     let pdfFile=null, pdfUrl=null;
@@ -149,7 +149,7 @@
               place(card,"FIELD BRIEFING");
               const paras=chapter.querySelectorAll(".chapter-prose p");
               for(const para of paras){
-                const chars=Array.from(para.textContent||"");
+                const chars=Array.from(para.innerText||para.textContent||"");
                 let offset=0;
                 while(offset<chars.length){
                   const block=document.createElement("p");block.className="pdf-prose";
@@ -181,6 +181,19 @@
         pdfButton.textContent="PDF 저장 / 공유";pdfStatus.textContent="디자인 PDF 생성 완료. 저장 / 공유 버튼 또는 파일 열기를 선택하세요.";
       }catch(e){console.error("Styled PDF export failed",e);pdfStatus.textContent=e.message+" Safari에서 다시 시도해주세요.";pdfButton.textContent="PDF로 저장";}
       finally{stage?.remove();pdfButton.disabled=false;}
+    });
+    document.getElementById("masterUpgradeButton").addEventListener("click",async()=>{
+      if(productId!=="master_intelligence_report")return;
+      const profile={...currentProfile};
+      if(!profile.name||!profile.birth||!profile.time||!profile.gender){alert("저장된 출생 정보가 부족합니다. 고객지원에 문의해주세요.");return;}
+      const btn=document.getElementById("masterUpgradeButton");btn.disabled=true;btn.textContent="심층 분석 생성 중…";
+      show("generating");document.getElementById("progressBar").style.width="18%";document.getElementById("progressText").textContent="심층 분석";document.getElementById("generateStatus").textContent="31개 장의 분석과 분량을 검수하고 있습니다. 이 화면을 유지해주세요.";
+      try{
+        const response=await fetch("/analyze",{method:"POST",headers:headers(),body:JSON.stringify({...profile,paidReport:true,product_id:productId})});
+        const data=await response.json();if(!response.ok)throw Error(data.result||"생성 실패");
+        renderReport(data,profile);
+      }catch(e){show("report");alert(e.message+" 기존 리포트는 유지됩니다.");}
+      finally{btn.disabled=false;btn.textContent="개선판 무료 생성";}
     });
     initialize().catch(()=>show("waiting"));
   </script>
