@@ -19,7 +19,23 @@
     .report{padding:30px 20px 70px}.report-cover{padding:26px 22px;border:1px solid rgba(255,76,47,.28);border-radius:18px;background:radial-gradient(circle at 90% 0,rgba(255,76,47,.15),transparent 38%),var(--panel)}.birth-profile{margin-top:20px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);display:grid;gap:8px}.birth-profile div{display:flex;justify-content:space-between;gap:14px;font-size:11px}.birth-profile span{color:#777982}.birth-profile strong{text-align:right;color:#d9d6cf}.profile-help{margin:9px 0 0;color:#777982;font-size:9px}.profile-help a{color:#ff725c;text-decoration:underline}.pillars{margin-top:20px;display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.pillar{padding:12px 4px;text-align:center;border:1px solid var(--line);border-radius:9px;background:#0b0d12}.pillar small{display:block;color:#777;font:500 8px "Roboto Mono"}.pillar strong{display:block;margin-top:7px;font-size:20px}.report-body{margin-top:16px;padding:24px 20px;border:1px solid var(--line);border-radius:16px;background:#0d0f14;white-space:pre-wrap;color:#ddd8d0;font-size:14px;line-height:2}.report-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:16px}.report-actions button,.report-actions a{min-height:50px;border:1px solid var(--line);border-radius:9px;display:grid;place-items:center;background:transparent;font-weight:700}.report-actions button{color:#08090d;border:0;background:var(--red)}.report-actions button:disabled{opacity:.55}.pdf-export{width:680px!important;padding:28px!important;background:#05060a!important}.pdf-export .report-actions{display:none}.pdf-export .report-body{font-size:13px;line-height:1.9}
     @media(min-width:760px){body{padding-block:24px}.page{border-radius:22px;overflow:hidden}.top{top:24px}.generate-scene img{object-position:64% top}}@media print{body,.page{background:#fff;color:#111}.top,.report-actions{display:none}.report-body,.report-cover{border-color:#ddd;background:#fff;color:#111}.report{padding:0}}
   .report-actions{position:relative;z-index:25;isolation:isolate;pointer-events:auto}.report-actions a,.report-actions button{cursor:pointer;touch-action:manipulation;pointer-events:auto}#pdfLink[hidden]{display:none!important}
-  </style>
+  
+.pdf-layout-stage{position:absolute!important;left:-10000px!important;top:0!important;width:794px!important;padding:0!important;background:#0a0e16!important;pointer-events:none;color:#f3eee6;font-family:"Noto Sans KR",sans-serif}
+.pdf-sheet{position:relative;width:794px;height:1123px;padding:44px 44px 50px;background:#0a0e16;overflow:hidden;box-sizing:border-box}
+.pdf-sheet-head{font:700 12px/1.5 monospace;letter-spacing:.15em;color:#d7b96c;border-bottom:1px solid #6b5133;padding-bottom:12px;margin-bottom:16px}
+.pdf-sheet-content{height:1005px;display:flow-root;overflow:visible}
+.pdf-sheet-foot{position:absolute;bottom:22px;left:44px;right:44px;color:#c8a66e;font:11px monospace;border-top:1px solid #6b5133;padding-top:9px;white-space:pre}
+.pdf-sheet .report-cover{margin:0 0 18px;padding:28px;background:linear-gradient(135deg,#191b20,#0c1019)}
+.pdf-sheet .report-battle-hero{min-height:510px}
+.pdf-sheet .natal-command,.pdf-sheet .force-command,.pdf-sheet .battle-chapter,.pdf-sheet .battle-closing{margin:0 0 16px;content-visibility:visible!important;contain-intrinsic-size:none!important}
+.pdf-sheet .battle-chapter{padding:22px}
+.pdf-sheet .chapter-image svg{max-height:285px}
+.pdf-sheet .pdf-prose{font-size:16px;line-height:1.9;color:#e1dbcf;margin:0 0 16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pdf-sheet .pdf-continuation{color:#e5c58c;font-size:18px;font-weight:700;margin-bottom:18px}
+.pdf-sheet .battle-pillars{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pdf-sheet .pillar-glyphs strong{font-size:42px}
+.pdf-sheet .report-intro{padding:10px;color:#e1dbcf}
+</style>
   <link rel="stylesheet" href="/battlefield-report.css">
 </head>
 <body>
@@ -88,41 +104,88 @@
         document.getElementById("pdfLink").click();
       }
     }
-    pdfButton.addEventListener("click",()=>{
+    pdfButton.addEventListener("click",async()=>{
       if(pdfFile){offerPDF();return;}
-      pdfButton.disabled=true;pdfButton.textContent="PDF 생성 중…";pdfStatus.textContent="PDF 파일을 생성합니다.";
-      setTimeout(()=>{
-        try{
-          if(!window.jspdf?.jsPDF)throw new Error("PDF 모듈을 불러오지 못했습니다.");
-          const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
-          const canvas=document.createElement("canvas");canvas.width=1240;canvas.height=1754;
-          const g=canvas.getContext("2d");if(!g)throw new Error("PDF 화면 생성 실패");
-          let y=88,page=0;
-          const reset=()=>{g.fillStyle="#fff";g.fillRect(0,0,1240,1754);g.fillStyle="#171717";g.font='30px "Noto Sans KR", "Apple SD Gothic Neo", sans-serif';g.textBaseline="top";y=88;};
-          const finish=()=>{g.fillStyle="#555";g.font="22px sans-serif";g.fillText("SAJU WAR | "+(page+1),88,1690);if(page++)doc.addPage();doc.addImage(canvas.toDataURL("image/jpeg",.88),"JPEG",0,0,210,297);};
-          const line=t=>{if(y+44>1666){finish();reset();}g.fillText(t,88,y);y+=44;};
-          const cover=document.querySelector(".report-cover");
-          const body=document.getElementById("reportBody");
-          const parts=[cover.innerText];
-          const natal=body.querySelector(".natal-command");if(natal)parts.push(natal.innerText);
-          const force=body.querySelector(".force-command");if(force)parts.push(force.innerText);
-          body.querySelectorAll(".report-intro,.battle-chapter,.battle-closing").forEach(el=>parts.push(el.innerText));
-          if(parts.length===1)parts.push(body.innerText);
-          reset();
-          for(const p of parts.join("\n\n").split(/\r?\n/)){let t="";for(const c of p){if(t&&g.measureText(t+c).width>1064){line(t);t="";}t+=c;}line(t);}
-          finish();
-          const filename=("SAJUWAR_"+(currentProfile.name||"REPORT")+".pdf").replace(/[\\/:*?"<>|]/g,"_");
-          const blob=doc.output("blob");pdfFile=new File([blob],filename,{type:"application/pdf"});
-          if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);
-          const link=document.getElementById("pdfLink");link.href=pdfUrl;link.download=filename;link.hidden=false;
-          pdfButton.textContent="PDF 저장 / 공유";pdfStatus.textContent="PDF 생성 완료. 저장 / 공유 버튼을 한번 더 누르거나 아래 파일 열기를 선택하세요.";
-        }catch(e){pdfStatus.textContent=e.message+" Safari에서 다시 시도해주세요.";pdfButton.textContent="PDF로 저장";}
-        finally{pdfButton.disabled=false;}
-      },50);
+      pdfButton.disabled=true;pdfButton.textContent="PDF 생성 중…";
+      pdfStatus.textContent="만세력과 전장 도표를 포함한 디자인 리포트를 생성합니다.";
+      let stage;
+      try{
+        if(!window.jspdf?.jsPDF||!window.html2canvas)throw new Error("PDF 모듈을 불러오지 못했습니다.");
+        const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"});
+        stage=document.createElement("div");
+        stage.className="pdf-export pdf-layout-stage";
+        stage.setAttribute("aria-hidden","true");
+        document.body.appendChild(stage);
+        const report=document.getElementById("reportBody");
+        const cover=document.querySelector(".report-cover");
+        const hero=report.querySelector(".report-battle-hero");
+        const pages=[];
+        const newPage=label=>{
+          const p=document.createElement("section");p.className="pdf-sheet";
+          const head=document.createElement("div");head.className="pdf-sheet-head";head.textContent="SAJU WAR   /   "+label;
+          const content=document.createElement("div");content.className="pdf-sheet-content";
+          p.append(head,content);stage.append(p);return {p,content};
+        };
+        const copy=el=>{const node=el.cloneNode(true);node.removeAttribute("id");node.querySelectorAll("[id]").forEach(n=>{if(n.namespaceURI!=="http://www.w3.org/2000/svg")n.removeAttribute("id")});node.querySelectorAll(".chapter-index,.faction-switches,.profile-help,button").forEach(n=>n.remove());return node;};
+        const limit=1005;
+        let current=newPage("PERSONAL STRATEGY REPORT");
+        current.content.append(copy(cover));if(hero)current.content.append(copy(hero));
+        pages.push(current.p);
+        function next(label){current=newPage(label);pages.push(current.p);}
+        function place(node,label){
+          current.content.append(node);
+          if(current.content.scrollHeight>limit&&current.content.children.length>1){node.remove();next(label);current.content.append(node);}
+        }
+        next("NATAL BATTLEFIELD");
+        for(const el of report.children){
+          if(el===hero||el.matches(".chapter-index,.battle-closing"))continue;
+          if(el.matches(".battle-chapters")){
+            for(const chapter of el.children){
+              const heading=chapter.querySelector("header");
+              const title=heading?.querySelector("h2")?.textContent||"FIELD BRIEFING";
+              if(current.content.children.length)next("FIELD BRIEFING");
+              const card=document.createElement("section");card.className="battle-chapter pdf-chapter-head";
+              if(heading)card.append(copy(heading));const fig=chapter.querySelector(".chapter-image");if(fig)card.append(copy(fig));
+              place(card,"FIELD BRIEFING");
+              const paras=chapter.querySelectorAll(".chapter-prose p");
+              for(const para of paras){
+                const chars=Array.from(para.textContent||"");
+                let offset=0;
+                while(offset<chars.length){
+                  const block=document.createElement("p");block.className="pdf-prose";
+                  current.content.append(block);
+                  let lo=0,hi=chars.length-offset;
+                  while(lo<hi){const mid=Math.ceil((lo+hi)/2);block.textContent=chars.slice(offset,offset+mid).join("");if(current.content.scrollHeight<=limit)lo=mid;else hi=mid-1;}
+                  if(!lo){block.remove();next("FIELD BRIEFING · CONTINUED");const sub=document.createElement("div");sub.className="pdf-continuation";sub.textContent=title;current.content.append(sub);continue;}
+                  if(lo<chars.length-offset){const chunk=chars.slice(offset,offset+lo).join("");const cut=Math.max(chunk.lastIndexOf(" "),chunk.lastIndexOf("\n"));if(cut>lo*.8)lo=cut+1;}
+                  block.textContent=chars.slice(offset,offset+lo).join("");offset+=lo;
+                  if(offset<chars.length){next("FIELD BRIEFING · CONTINUED");const sub=document.createElement("div");sub.className="pdf-continuation";sub.textContent=title;current.content.append(sub);}
+                }
+              }
+            }
+          }else{const block=copy(el);place(block,"BATTLEFIELD ANALYSIS");}
+        }
+        const closing=report.querySelector(".battle-closing");if(closing)place(copy(closing),"YOUR NEXT MOVE");
+        if(document.fonts?.ready)await Promise.race([document.fonts.ready,new Promise(resolve=>setTimeout(resolve,3000))]);
+        const imgs=Array.from(stage.querySelectorAll("img"));await Promise.all(imgs.map(img=>img.complete?Promise.resolve():new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});setTimeout(resolve,3000);})));
+        for(let i=0;i<pages.length;i++){
+          const page=pages[i];const footer=document.createElement("div");footer.className="pdf-sheet-foot";footer.textContent="SAJUWAR.COM  •  PRIVATE REPORT                                     "+String(i+1).padStart(2,"0")+" / "+pages.length;page.append(footer);
+          pdfStatus.textContent="디자인 PDF 생성 중 ("+(i+1)+"/"+pages.length+")";
+          const canvas=await window.html2canvas(page,{scale:1.5,useCORS:true,backgroundColor:"#0a0e16",windowWidth:794,logging:false});
+          if(i)doc.addPage();doc.addImage(canvas.toDataURL("image/jpeg",.92),"JPEG",0,0,210,297);canvas.width=1;canvas.height=1;
+        }
+        const filename=("SAJUWAR_"+(currentProfile.name||"REPORT")+".pdf").replace(/[\\/:*?"<>|]/g,"_");
+        const blob=doc.output("blob");pdfFile=new File([blob],filename,{type:"application/pdf"});
+        if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(blob);
+        const link=document.getElementById("pdfLink");link.href=pdfUrl;link.download=filename;link.hidden=false;
+        pdfButton.textContent="PDF 저장 / 공유";pdfStatus.textContent="디자인 PDF 생성 완료. 저장 / 공유 버튼 또는 파일 열기를 선택하세요.";
+      }catch(e){console.error("Styled PDF export failed",e);pdfStatus.textContent=e.message+" Safari에서 다시 시도해주세요.";pdfButton.textContent="PDF로 저장";}
+      finally{stage?.remove();pdfButton.disabled=false;}
     });
     initialize().catch(()=>show("waiting"));
   </script>
   <script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.3/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <script src="/birth-profile-picker.js" defer></script>
 </body>
 </html>
