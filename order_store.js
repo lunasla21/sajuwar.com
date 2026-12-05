@@ -296,7 +296,7 @@ function createOrderStore(baseDir) {
     ) || null;
   }
 
-  function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile }) {
+  function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile, correctBirthInfo = false }) {
     const purchases = listPurchases();
     const index = purchases.findIndex(
       (purchase) => purchase.user_id === user_id && purchase.product_id === product_id
@@ -311,6 +311,11 @@ function createOrderStore(baseDir) {
     const cacheExpiresAt = Date.parse(purchases[index].report_expires_at || "");
     const hasActiveCache = purchases[index].report_cache && cacheExpiresAt > Date.now();
 
+    if (currentProfile && currentKey !== nextKey && correctBirthInfo && product_id === "master_intelligence_report" && !purchases[index].birth_info_corrected_at && normalized.name === normalizeReportProfile(currentProfile).name && normalized.gender === normalizeReportProfile(currentProfile).gender) {
+      purchases[index] = {...purchases[index], report_profile: normalized, report_profile_key: nextKey, birth_info_corrected_at: new Date().toISOString(), report_cache: null, report_expires_at: null};
+      writePurchases(purchases);
+      return purchases[index];
+    }
     if (currentProfile && currentKey !== nextKey && hasActiveCache) {
       throw makeError("This purchase is already assigned to another birth profile", 403, {
         report_profile: currentProfile,
