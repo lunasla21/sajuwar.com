@@ -1221,13 +1221,13 @@ async function handleAnalyze(req, res) {
         const generate=async(spec,extra="")=>{
           let feedback="";
           for(let attempt=0;attempt<3;attempt++){
-            const completion=await client.chat.completions.create({
+            let completion;try{completion=await client.chat.completions.create({
               model:"gpt-4.1-mini",temperature:0.4,max_tokens:spec.n===10?18000:6500,
               messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 챕터 집필이다. 다른 자료의 분량·목차 지시보다 아래의 지정 제목과 최소 분량을 우선한다. 분량을 채우기 위한 반복, 일반론, 허구를 금지한다."},{role:"user",content:common+"\n[이번 장]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n첫 줄 제목을 정확히 복사하고 본문만 작성한다.\n"+extra+"\n"+feedback}]
-            },{timeout:150000,maxRetries:0});
+            },{timeout:150000,maxRetries:0});}catch(error){feedback="이전 생성 요청 오류. 동일 장을 다시 작성한다.";if(attempt===2)throw error;continue;}
             const output=String(completion.choices?.[0]?.message?.content||"").trim().replace(/^\s*#{1,6}\s*/,"").replace(/\*\*/g,"");
             const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec);
-            if(!issue)return output;
+            if(!issue){if(req.masterJob)req.masterJob.completed+=1;return output;}
             feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 장 전체를 다시 집필한다.";
           }
           throw Error("마스터북 챕터 검수 실패: "+spec.n+" "+feedback);
@@ -2120,6 +2120,33 @@ app.post("/api/admin/orders/:id/revoke", (req, res) => {
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }
+});
+
+
+const masterJobs = new Map();
+function masterJobKey(user){return String(user.id);}
+app.get("/api/master-job",(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const user=requireLogin(req,res);if(!user)return;
+  if(!orderStore.hasPurchase({user_id:user.id,product_id:"master_intelligence_report"}))return res.status(403).json({error:"마스터북 구매권한이 필요합니다."});
+  const job=masterJobs.get(masterJobKey(user));
+  if(!job)return res.json({state:"idle"});
+  return res.json({state:job.state,completed:job.completed,total:31,error:job.error||null});
+});
+app.post("/api/master-job",(req,res)=>{
+  res.set("Cache-Control","no-store");
+  const user=requireLogin(req,res);if(!user)return;
+  const product_id="master_intelligence_report";
+  if(!orderStore.hasPurchase({user_id:user.id,product_id}))return res.status(403).json({error:"마스터북 구매권한이 필요합니다."});
+  const key=masterJobKey(user),old=masterJobs.get(key);
+  if(old?.state==="running")return res.status(202).json({state:"running",completed:old.completed,total:31});
+  if([...masterJobs.values()].filter(j=>j.state==="running").length>=2)return res.status(429).json({error:"현재 다른 마스터북을 분석하고 있습니다. 기존 구매권한으로 다시 시도해주세요."});
+  const job={state:"running",completed:0,total:31,error:null};
+  masterJobs.set(key,job);
+  const virtualReq={body:{...req.body,paidReport:true,product_id},query:{},get:(name)=>req.get(name),masterJob:job};
+  const virtualRes={code:200,status(code){this.code=code;return this;},set(){return this;},json(data){if(this.code>=400){job.state="failed";job.error=data.result||data.error||"분석 실패";}else{job.state="done";job.completed=31;}return this;},type(){return this;},send(data){job.state="failed";job.error=String(data);return this;}};
+  res.status(202).json({state:"running",completed:0,total:31});
+  Promise.resolve().then(()=>handleAnalyze(virtualReq,virtualRes)).catch(err=>{job.state="failed";job.error="마스터북 분석을 완료하지 못했습니다. 다시 시도해주세요.";console.error("master job failure",err.message);}).finally(()=>{if(job.state==="running"){job.state="failed";job.error="생성 결과를 확인하지 못했습니다.";}setTimeout(()=>{if(masterJobs.get(key)===job)masterJobs.delete(key);},3600000).unref();});
 });
 
 app.post("/analyze", handleAnalyze);
