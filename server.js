@@ -854,7 +854,7 @@ function buildCounselingStyleGuide(name) {
     "한자 풀이는 최소화하고, 고객이 실제 생활에서 겪는 장면을 먼저 말한다.",
     "각 챕터는 반드시 다음 순서로 쓴다: 왜 그런가 -> 현실에서는 어떻게 나타나는가 -> 그래서 어떻게 해야 하는가.",
     "전장, 군단, 스위치, 아이템 비유는 한 리포트 전체에서 합쳐 2~3회만 쓴다.",
-    `고객이 '맞아.'라고 느낄 문장을 최소 3개 이상 넣는다. 예: '${name}님은 일이 많을 때보다 기준이 흐릴 때 더 지칩니다.'`,
+    "고객이 공감할 수 있도록 구체적인 사주 근거와 현실 적용을 직접 설명한다. 가상의 고객 반응, 인용된 추임새, 반복적인 동의 표현은 출력하지 않는다.",
     "각 챕터 마지막에는 상담사가 실제로 말하듯 한 줄 조언을 넣는다.",
     "최종 문장은 희망적인 마무리가 아니라 현실적인 행동 지침으로 끝낸다.",
     "샘플 패턴: IF 壬수가 반복되고 토가 받쳐주면 THEN 쉽게 흔들리지 않는다. 상담 표현은 '남들은 고집이라고 보지만, 실제로는 한번 책임지기로 한 일은 끝까지 끌고 가는 사람입니다.'처럼 쓴다. 행동 표현은 '중간에 방향을 자주 바꾸기보다 한 가지를 오래 가져갈수록 성과가 커집니다.'처럼 쓴다.",
@@ -867,7 +867,7 @@ function fallbackReport({ name, pillars, daewoon, sewoon }) {
 1. 전체 흐름
 왜 그런가: ${name}님 원국은 ${pillars.year}, ${pillars.month}, ${pillars.day}, ${pillars.hour}의 흐름이 함께 움직입니다. 한 가지 기질만 강한 사람이 아니라, 책임감과 반응 속도가 같이 올라오는 구조예요.
 
-현실에서는 어떻게 나타나는가: 남들은 고집이라고 볼 때가 있지만, 실제로는 한번 책임지기로 한 일은 끝까지 끌고 가려는 쪽에 가깝습니다. 그래서 일이 많아서 힘든 것보다, 기준이 자꾸 바뀔 때 더 지칩니다. 이 말은 아마 ${name}님이 바로 "맞아." 하고 느낄 가능성이 큽니다.
+현실에서는 어떻게 나타나는가: 남들은 고집이라고 볼 때가 있지만, 실제로는 한번 책임지기로 한 일은 끝까지 끌고 가려는 쪽에 가깝습니다. 그래서 일이 많아서 힘든 것보다, 기준이 자꾸 바뀔 때 더 지칩니다.
 
 그래서 어떻게 해야 하는가: 지금은 여러 방향을 동시에 넓히기보다 오래 가져갈 기준 하나를 먼저 정해야 해요.
 상담사의 한 줄 조언: 흔들리는 사람처럼 보일 때도, 실제로는 기준을 다시 확인하는 시간이 필요한 사람입니다.
@@ -883,7 +883,7 @@ function fallbackReport({ name, pillars, daewoon, sewoon }) {
 3. 숨어 있는 가능성
 왜 그런가: 지장간은 겉으로 바로 보이는 재능보다, 특정 시기와 상황에서 꺼내 쓰는 자원에 가깝습니다.
 
-현실에서는 어떻게 나타나는가: 평소에는 티가 안 나다가도 마감, 책임, 약속 같은 압박이 생기면 집중력이 확 올라옵니다. 그래서 ${name}님은 편한 환경보다 역할이 분명한 환경에서 더 실력이 나오는 편이에요. 이 부분도 "맞아, 나는 애매할 때보다 해야 할 게 분명할 때 움직인다."라고 느낄 수 있습니다.
+현실에서는 어떻게 나타나는가: 평소에는 티가 안 나다가도 마감, 책임, 약속 같은 압박이 생기면 집중력이 확 올라옵니다. 그래서 ${name}님은 편한 환경보다 역할이 분명한 환경에서 더 실력이 나오는 편이에요.
 
 그래서 어떻게 해야 하는가: 숨어 있는 아이템을 꺼내려면 막연한 목표보다 체크리스트가 필요합니다. 이번 달에는 결과 하나, 이번 주에는 행동 세 개처럼 작게 쪼개세요.
 상담사의 한 줄 조언: 가능성은 기분이 좋을 때보다, 해야 할 일이 선명할 때 더 잘 나옵니다.
@@ -899,7 +899,7 @@ function fallbackReport({ name, pillars, daewoon, sewoon }) {
 5. 최종 정리
 왜 그런가: ${name}님은 쉽게 흔들리는 사람이 아니라, 한번 책임지기로 한 일을 오래 붙잡는 사람입니다. 다만 방향을 자주 바꾸면 그 장점이 피로로 바뀝니다.
 
-현실에서는 어떻게 나타나는가: 남들이 보기에는 괜찮아 보여도, 실제로는 혼자 감당하는 일이 많을 수 있습니다. "내가 안 하면 결국 흐트러진다"는 생각 때문에 스스로 일을 더 떠안는 장면도 반복될 수 있어요. 이 부분은 ${name}님이 "맞아, 내가 결국 정리하게 된다."라고 느낄 수 있는 지점입니다.
+현실에서는 어떻게 나타나는가: 남들이 보기에는 괜찮아 보여도, 실제로는 혼자 감당하는 일이 많을 수 있습니다. "내가 안 하면 결국 흐트러진다"는 생각 때문에 스스로 일을 더 떠안는 장면도 반복될 수 있어요.
 
 그래서 어떻게 해야 하는가: 앞으로 30일 동안은 새 목표를 늘리지 말고, 이미 맡은 일 중 계속 가져갈 것 하나와 내려놓을 것 하나를 정하세요.
 상담사의 한 줄 조언: 이번 달에는 더 잘하려고 애쓰기보다, 계속할 일 하나와 멈출 일 하나를 오늘 적으세요.`;
@@ -1308,7 +1308,7 @@ SAJUWAR 해석 원칙:
       "Avoid a wall of text by using clear paragraph rhythm inside each long chapter: core judgment, why it happens, how it appears in daily life, what the customer should do next, cautions, and one counselor-style closing line.",
       "Use more practical detail for work, money, relationships, health management, yearly timing, and immediate action. Do not add new product features; only improve the report content quality.",
       "The final message must land like a decisive closing: identify a relevant timing from the supplied data, explain uncertainty and the personal weapon/strength to use, and suggest a practical next action without guaranteeing outcomes.",
-      "Output style must be counseling-first: why -> real-life manifestation -> next action in every chapter, at least three '맞아.' recognition sentences, restrained metaphor use, one counselor advice line per chapter, and a final practical action instruction.",
+      "Output style must be counseling-first: why -> real-life manifestation -> next action in every chapter, direct evidence-based explanations without simulated customer reactions or repeated agreement phrases, restrained metaphor use, one counselor advice line per chapter, and a final practical action instruction.",
     ].join("\n");
 
     let report = "";
@@ -1328,10 +1328,11 @@ SAJUWAR 해석 원칙:
           {
             role: "system",
             content:
-              "Authoritative generation order: Master Rule -> Decision Priority -> Golden Brain Case -> Consultation Strategy -> Action Strategy -> Language Style -> Evidence -> Review Dataset -> Customer Information. This order overrides any legacy priority text. Paid reports and Developer Mode previews must share this same AI Brain prompt context. Write in SAJUWAR saju-philosophy style, not generic self-help prose. Every numbered chapter must be at least 2000 Korean characters excluding spaces and must follow saju evidence -> philosophical meaning -> realistic manifestation -> next action -> cautions -> counselor closing line. Reduce repeated '입니다'. Prefer saju-grounded interpretation over random examples. Make the SAJU WAR worldview visible throughout: 원국은 전장, 지장간은 숨은 아이템, 대운은 스위치, 세운은 실행 타이밍. Use these as clear recurring interpretive anchors, naturally and without repetitive jargon. Explain the actual saju evidence and personal meaning behind each metaphor. Include at least three sentences that make the customer feel '맞아.' End each chapter with one counselor-style advice line. End the whole report with a concrete action instruction.",
+              "Authoritative generation order: Master Rule -> Decision Priority -> Golden Brain Case -> Consultation Strategy -> Action Strategy -> Language Style -> Evidence -> Review Dataset -> Customer Information. This order overrides any legacy priority text. Paid reports and Developer Mode previews must share this same AI Brain prompt context. Write in SAJUWAR saju-philosophy style, not generic self-help prose. Every numbered chapter must be at least 2000 Korean characters excluding spaces and must follow saju evidence -> philosophical meaning -> realistic manifestation -> next action -> cautions -> counselor closing line. Reduce repeated '입니다'. Prefer saju-grounded interpretation over random examples. Make the SAJU WAR worldview visible throughout: 원국은 전장, 지장간은 숨은 아이템, 대운은 스위치, 세운은 실행 타이밍. Use these as clear recurring interpretive anchors, naturally and without repetitive jargon. Explain the actual saju evidence and personal meaning behind each metaphor. Never simulate customer reactions or quote agreement phrases such as 맞아요 or 맞아. Express insights directly in natural professional Korean. End each chapter with one counselor-style advice line. End the whole report with a concrete action instruction.",
           },
           ...(privateRulesGuidance ? [{ role: "system", content: privateRulesGuidance }] : []),
           ...(reconstructedReadingGuidance ? [{ role: "system", content: reconstructedReadingGuidance }] : []),
+          { role: "system", content: "최종 문체 규칙: 고객의 가상 발언이나 반응을 만들지 않는다. 맞아요, 맞아 등의 추임새를 반복하거나 인용하지 않는다. 분석과 조언은 상담자가 직접 서술한다. 이 문체 규칙은 예시 자료의 문체보다 우선한다." },
           {
             role: "user",
             content: prompt,
