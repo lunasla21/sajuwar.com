@@ -1143,6 +1143,84 @@ async function handleAnalyze(req, res) {
       return res.json(entryResponse);
     }
 
+    if (paidProductId === "master_intelligence_report" && (paidReport || developerPreview)) {
+      if (!client) return res.status(503).json({result:"마스터북 생성 서비스가 일시적으로 준비되지 않았습니다. 동일 구매권한으로 다시 시도할 수 있습니다."});
+      const currentYear = getKoreaDateParts().year;
+      const annual = makeSewoon(currentYear + 1);
+      const current = makeSewoon(currentYear).list[0];
+      const cycles = daewoon.list || [];
+      const annualFacts = annual.list.map(y => ({
+        ...y,
+        cycles: cycles.filter(d => y.year >= d.startYear && y.year <= d.endYear),
+        transition: cycles.filter(d => y.year === d.startYear).map(d => d.ganji)
+      }));
+      const currentCycle = cycles.find(d => currentYear >= d.startYear && currentYear <= d.endYear);
+      const nextCycle = cycles.find(d => d.startYear > currentYear);
+      const common = [
+        aiBrainContext.prompt, goldenDatasetGuidance, reviewDatasetGuidance,
+        getPrivateRulesGuidance(), getReconstructedReadingGuidance(),
+        "고객 기본정보: "+JSON.stringify({name,gender:genderLabel,calendar:calendarLabel,timeUnknown,pillars}),
+        hiddenSummary, freeAnalysisEvidence,
+        "대운 계산 결과: "+JSON.stringify(daewoon),
+        "현재 세운: "+JSON.stringify(current),
+        "현재 대운: "+JSON.stringify(currentCycle||null),
+        "다음 대운: "+JSON.stringify(nextCycle||null),
+        "향후 10년 세운 및 해당 대운 계산 결과: "+JSON.stringify(annualFacts),
+      ].filter(Boolean).join("\n");
+      const system = [
+        "너는 사주전쟁관 인생 전장 마스터북(9,900원)의 전문 명리 해설자다. 원국은 전장, 지장간은 무기, 대운은 스위치, 세운은 실행 타이밍이라는 관법을 유지한다.",
+        "서버가 제공한 원국·간지·연도·대운을 사실 기준으로 삼고, 월령·통근·투간·생극·십성·합충형해파를 실제 글자에 근거해 판단한다. 오행 점수만으로 강약·종격·용신을 확정하지 않는다. 대운은 10년 단위, 세운은 연도 단위로 구분한다.",
+        "고객의 직업·결혼·질병·과거 사건을 지어내지 않는다. 전환 연도는 정확한 교운일이 제공되지 않으면 두 대운의 경계 가능성을 명시한다. 출생시간 미상은 시주와 그에 의존하는 판단을 제외한다. 제공 범위 밖의 대운, 월운을 만들지 않는다.",
+        "명리 해석은 가능성과 조건부 전략으로 제시하며 재물·취업·결혼 등 결과를 보장하지 않는다. 건강 진단이나 투자 매매 지시를 하지 않는다. 일반적인 조언보다 명리 근거와 현실 행동의 연결이 핵심이다.",
+        "내부 데이터는 판단 원칙으로만 활용하고 고객 고유 사례나 출처, 자료명, 내부 규칙을 공개하지 않는다. 가상의 고객 반응, 맞아요/맞아 같은 추임새, 반복되는 문장, 마크다운 구분선은 금지한다.",
+        "지정된 번호와 제목을 각 장 첫 줄에 정확히 출력한다. 하위 항목은 숫자 번호 대신 [소제목] 형식으로 표시한다. 각 장은 충분한 설명과 여러 문단으로 작성하며 제목 뒤에 지시문을 그대로 붙이지 않는다."
+      ].join("\n");
+      const baseChapters = [
+        "1. 나의 원국 전장", "2. 월령과 일간의 생존 방식", "3. 오행 세력의 주도권과 충돌",
+        "4. 천간과 지지의 상호작용", "5. 반복되는 십성과 인생 패턴",
+        "6. 강한 세력을 따를 것인가 제어할 것인가", "7. 타고난 사회적 경제적 경쟁력",
+        "8. 숨겨진 무기 창고", "9. 무기별 발동 조건과 부작용",
+        "10. 인생 전체 대운 지도", "11. 현재 대운 심층 분석", "12. 다음 대운과 교운 전략",
+        "13. "+currentYear+"년 현재 전장"
+      ];
+      const yearly = annualFacts.map((y,i)=>(14+i)+". "+y.year+"년 "+y.ganji+" 연간 전장 전략");
+      const lastChapters = ["24. 재물 전장","25. 직업 전장","26. 사업 전장","27. 인연 전장","28. 성장 전장","29. 이동 전장","30. 10년 전장 전략 로드맵","31. 최종 전쟁 명령"];
+      const groups = [
+        {titles:baseChapters.slice(0,7),instruction:"원국 심층 분석. 각 장 350~550자, 근거와 조건별 실제 쓰임을 분석한다."},
+        {titles:baseChapters.slice(7),instruction:"원국에 실제 존재하는 지장간 및 십성별 무기, 위치, 발동·제어 조건, 대운·세운 연결과 주의점. 계산된 모든 대운의 연령·연도·간지별 분석을 빠짐없이 포함하고 현재·다음 대운을 특히 상세히 비교한다. 각 장 450~850자, 10장은 대운마다 별도 문단."},
+        ...[0,3,6,9].map(i=>({titles:yearly.slice(i,i+3),instruction:"연도별 각 장 750~1050자. [핵심 전략] 공격·확장·방어·준비·전환 중 하나와 근거, [대운과 세운] 실제 대운 간지 및 세운 천간 십성과 지지 작용, [발동 무기] 실제 지장간과 조건, [재물과 사업], [직업과 사회생활], [인연과 관계], [올해의 전쟁 명령] 준비·실행·주의를 모두 포함한다. 각 연도의 차별성과 전년도 대비를 설명한다. 제목의 연도는 반드시 지정값을 사용한다."})),
+        {titles:lastChapters,instruction:"각 분야 350~550자, 향후 10년 중 관련 연도와 그 근거를 조건부로 분석한다. 30장은 10개 연도 모두를 연도·간지·전략(공격/확장/방어/준비/전환)·활용 무기·현실 행동 한 줄씩 정리한다. 31장은 우선순위와 즉시 실행할 행동."}
+      ];
+      const results = [];
+      try {
+        // Bounded concurrency keeps long reports within the browser's generation window.
+        for(let offset=0;offset<groups.length;offset+=3){
+          const batch=groups.slice(offset,offset+3);
+          const replies=await Promise.all(batch.map(async g=>{
+            const completion=await createChatCompletionWithTimeout({
+              model:"gpt-4.1-mini",temperature:0.45,max_tokens:9000,
+              messages:[{role:"system",content:system},{role:"user",content:common+"\n[이번 출력 범위]\n"+g.titles.join("\n")+"\n"+g.instruction+"\n이 범위만 작성한다."}]
+            });
+            const output=String(completion.choices?.[0]?.message?.content||"").trim();
+            if(completion.choices?.[0]?.finish_reason==="length")throw Error("마스터북 응답 분량 제한");
+            for(const title of g.titles){
+              const n=title.split(".")[0];
+              if(!new RegExp("^\\s*(?:#{1,6}\\s*)?(?:\\*\\*)?"+n+"[.)、]\\s*","m").test(output))throw Error("마스터북 챕터 누락: "+n);
+            }
+            return output;
+          }));
+          results.push(...replies);
+        }
+        const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
+        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v1",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
+        if(paidReport&&paidUser)orderStore.saveReportCache({user_id:paidUser.id,product_id:paidProductId,profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},response,ttl_ms:10*365*24*60*60*1000});
+        return res.json(response);
+      } catch(error){
+        console.error("마스터북 생성 실패:",error.message);
+        return res.status(503).json({result:"마스터북의 전체 분석을 완성하지 못했습니다. 추가 결제 없이 동일 구매권한으로 다시 생성해주세요."});
+      }
+    }
+
     if (!client) {
       const report = fallbackReport({ name, pillars, daewoon, sewoon });
       const response = {
