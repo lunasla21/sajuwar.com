@@ -5,7 +5,7 @@ window.SAJUWAR_SITE_CONFIG = {
   representativeName: "박현주",
   businessRegistrationNumber: "472-01-04135",
   ecommerceRegistrationNumber: "2026-인천미추홀-1249",
-  address: "인천 광역시 제물량로 24번길51 101동901호",
+  address: "경기도 안양시 부림로 113",
   contactEmail: "support@sajuwar.com",
   contactPhone: "010-8708-0544",
   privacyOfficerName: "개인정보 보호책임자",
