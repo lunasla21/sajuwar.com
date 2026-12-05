@@ -955,6 +955,7 @@ async function handleAnalyze(req, res) {
         orderStore.ensureReportProfileAccess({
           user_id: user.id,
           product_id: paidProductId,
+          correctBirthInfo: req.body?.correctBirthInfo === true,
           profile: { name, birth, time, gender, calendarType: safeCalendar, timeUnknown, birthCountry, birthRegion },
         });
       } catch (error) {
