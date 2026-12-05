@@ -4538,6 +4538,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@3.0.3/dist/jspdf.umd.min.js"></script>
   <script src="/site-config.js"></script>
   <script src="/policy.js"></script>
   <script>
@@ -6125,6 +6126,9 @@
       return (text || "결과가 비어 있습니다.")
         .replace(/\*\*/g, "")
         .replace(/###/g, "")
+        .replace(/^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$/gm, "")
+        .replace(/([“"'‘])(?:맞아요|맞아)[,.!?~…\s]+/g, "$1")
+        .replace(/(^|[.!?]\s+|\n)(?:맞아요|맞아)[,.!?~…\s]+/g, "$1")
         .replace(
           /세운은 올해부터 10년 흐름을 보여줍니다\./g,
           "10년 단위의 큰 흐름은 대운이 보여주고, 세운은 그 안에서 해마다 달라지는 실행 타이밍을 보여줍니다."
@@ -6377,12 +6381,85 @@
       }
     }
 
-    function downloadPDF() {
+    async function downloadPDF() {
       if (!canViewPaidReport()) {
         showToast("PDF 저장은 결제 후 사용할 수 있습니다.");
         return;
       }
-      window.print();
+      if (!lastPremiumContext || !lastPremiumContext.report) {
+        showToast("전체 유료 리포트를 먼저 열어주세요.");
+        return;
+      }
+      const button = document.querySelector('button[onclick="downloadPDF()"]');
+      if (button) button.disabled = true;
+      showToast("PDF 파일을 생성하고 있습니다.");
+      try {
+        if (!window.jspdf?.jsPDF) throw new Error("PDF 라이브러리를 불러오지 못했습니다.");
+        const ctx = lastPremiumContext;
+        const p = ctx.pillars || {};
+        const doc = new window.jspdf.jsPDF({unit:"mm", format:"a4"});
+        const lines = [
+          "SAJU WAR | 사주전쟁관",
+          (ctx.profile?.name || "회원") + "님의 전략 리포트",
+          "만세력 (시주 / 일주 / 월주 / 년주)",
+          [p.hour,p.day,p.month,p.year].map(v=>v || "-").join(" / "),
+          "",
+          ctx.report
+        ].join("\n");
+        // Draw Korean text using the device font, then embed each page as an image.
+        const canvas = document.createElement("canvas");
+        canvas.width = 1240;
+        canvas.height = 1754;
+        const g = canvas.getContext("2d");
+        if (!g) throw new Error("PDF 화면 생성 실패");
+        const margin = 88, lineHeight = 44;
+        let y = margin, page = 0;
+        const startPage = () => {
+          g.fillStyle = "#fff"; g.fillRect(0,0,canvas.width,canvas.height);
+          g.fillStyle = "#171717"; g.font = '30px "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+          g.textBaseline = "top"; y = margin;
+        };
+        const finishPage = () => {
+          g.fillStyle = "#555"; g.font = "22px sans-serif";
+          g.fillText("SAJU WAR  |  " + (page+1), margin, canvas.height-60);
+          if (page++) doc.addPage();
+          doc.addImage(canvas.toDataURL("image/jpeg",0.88),"JPEG",0,0,210,297);
+        };
+        const drawLine = line => {
+          if (y + lineHeight > canvas.height-margin) { finishPage(); startPage(); }
+          g.fillText(line,margin,y); y += lineHeight;
+        };
+        startPage();
+        for (const paragraph of lines.split(/\r?\n/)) {
+          let line = "";
+          for (const char of paragraph) {
+            if (line && g.measureText(line+char).width > canvas.width-2*margin) {
+              drawLine(line); line = "";
+            }
+            line += char;
+          }
+          drawLine(line);
+        }
+        finishPage();
+        const filename = "SAJUWAR_" + String(ctx.profile?.name || "report").replace(/[\\/:*?"<>|]/g,"_") + ".pdf";
+        const blob = doc.output("blob");
+        const file = new File([blob],filename,{type:"application/pdf"});
+        if (navigator.canShare && navigator.canShare({files:[file]})) {
+          try { await navigator.share({files:[file],title:"사주전쟁관 리포트"}); return; }
+          catch (error) { if (error.name === "AbortError") return; }
+        }
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url; link.download = filename; link.target = "_blank"; link.rel = "noopener";
+        document.body.appendChild(link); link.click(); link.remove();
+        setTimeout(()=>URL.revokeObjectURL(url),120000);
+        showToast("PDF가 생성되었습니다. 저장되지 않으면 Safari 또는 Chrome에서 다시 시도해주세요.");
+      } catch (error) {
+        console.error("PDF export failed",error);
+        showToast("PDF 저장에 실패했습니다. Safari 또는 Chrome에서 다시 시도해주세요.");
+      } finally {
+        if (button) button.disabled = false;
+      }
     }
 
     function simpleHash(value) {
