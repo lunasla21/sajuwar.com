@@ -61,7 +61,7 @@
     <section class="state generating hidden" id="generating"><div class="generate-scene"><img src="assets/report-strategist-female-v1.png" alt="리포트를 생성하는 여성 전략관"><div class="scan"></div><div class="generate-copy"><p class="eyebrow">AI STRATEGY ENGINE · ACTIVE</p><h1>당신의 인생 신호를<br>전략으로 변환합니다.</h1><p class="lead" id="generateStatus">원국 좌표를 연결하는 중입니다.</p><div class="progress"><i id="progressBar"></i></div><div class="progress-text" id="progressText">12%</div></div></div></section>
     <section class="report hidden" id="report">
       <div class="report-cover"><p class="eyebrow" id="reportLevel">STRATEGY REPORT</p><h1 id="reportTitle">나의 전략 리포트</h1><p class="lead">언제든 마이페이지에서 다시 열어볼 수 있습니다.</p><div class="birth-profile"><div><span>이름</span><strong id="metaName">—</strong></div><div><span>생년월일</span><strong id="metaBirth">—</strong></div><div><span>태어난 시간</span><strong id="metaTime">—</strong></div><div><span>달력 · 성별</span><strong id="metaType">—</strong></div></div><p class="profile-help">입력 정보가 다르면 만세력도 달라집니다. 수정이 필요하면 <a href="/support">고객지원</a>으로 요청해주세요.</p></div>
-      <div id="masterUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 구매권한으로 심층 분석과 전용 디자인이 강화된 마스터북을 다시 생성할 수 있습니다. 기존 리포트는 새 리포트 완성 전까지 유지됩니다.</p><button type="button" class="button" id="masterUpgradeButton" style="width:100%">개선판 무료 생성</button></div><article class="report-body" id="reportBody"></article>
+      <div id="masterUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 구매권한으로 심층 분석과 전용 디자인이 강화된 마스터북을 다시 생성할 수 있습니다. 기존 리포트는 새 리포트 완성 전까지 유지됩니다.</p><button type="button" class="button" id="masterUpgradeButton" style="width:100%">개선판 무료 생성</button></div><div id="birthCorrectionPanel" hidden style="margin:16px 0"><button type="button" id="birthCorrectionButton" class="button" style="width:100%">출생정보 오류 수정 · 무료 재분석</button><p class="profile-help">같은 사람의 잘못 입력된 출생정보를 1회 바로잡을 수 있습니다.</p></div><article class="report-body" id="reportBody"></article>
       <div class="report-actions"><button type="button" id="pdfButton">PDF로 저장</button><a id="myPageLink" href="/mypage.html" target="_self">마이페이지</a></div><p id="pdfStatus" role="status" style="color:#e5c58c;line-height:1.7"></p><a id="pdfLink" hidden style="display:block;text-decoration:underline;padding:12px 0;color:#e5c58c">PDF 파일 열기 / 다운로드</a>
     </section>
   </main>
@@ -81,6 +81,7 @@
     const headers=()=>({"Content-Type":"application/json",Authorization:`Bearer ${authToken}`});
     function fillProfile(){try{const saved=JSON.parse(localStorage.getItem("sajuwar_report_profile")||"{}");["name","birth","time","calendarType","gender"].forEach(key=>{if(saved[key])document.getElementById(key).value=saved[key]});document.getElementById("timeUnknown").checked=saved.timeUnknown===true;document.getElementById("time").disabled=saved.timeUnknown===true;savedBirthLocation={birthCountry:saved.birthCountry||"KR",birthRegion:saved.birthRegion||"서울"}}catch(error){}document.getElementById("profileLevel").textContent=products[productId].level;document.getElementById("profileTitle").textContent=products[productId].title+" 생성 준비가 끝났습니다."}
     let currentProfile={};
+    let correctingBirth=false;
     let savedBirthLocation={birthCountry:"KR",birthRegion:"서울"};
     document.addEventListener("sajuwar:birth-profile-selected", event => {
       const profile = event.detail;
@@ -90,7 +91,7 @@
       savedBirthLocation={birthCountry:profile.birthCountry,birthRegion:profile.birthRegion};
     });
     document.getElementById("timeUnknown").addEventListener("change",event=>{document.getElementById("time").disabled=event.target.checked});
-    function renderReport(data,profile){if(data.product_id&&data.product_id!==productId)throw new Error("선택한 상품과 리포트가 일치하지 않습니다.");if(productId==="master_intelligence_report"&&(!/^master-battlebook-v[123]$/.test(data.report_version||"")||!Array.isArray(data.masterAnnualFacts)||data.masterAnnualFacts.length!==10)){throw new Error("마스터북 전용 분석이 필요합니다.");}currentProfile=profile||{};if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfFile=null;pdfUrl=null;document.getElementById("pdfLink").hidden=true;pdfButton.textContent="PDF로 저장";pdfStatus.textContent="";document.getElementById("masterUpgrade").hidden=!(productId==="master_intelligence_report"&&data.report_version!=="master-battlebook-v3");document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
+    function renderReport(data,profile){if(data.product_id&&data.product_id!==productId)throw new Error("선택한 상품과 리포트가 일치하지 않습니다.");if(productId==="master_intelligence_report"&&(!/^master-battlebook-v[123]$/.test(data.report_version||"")||!Array.isArray(data.masterAnnualFacts)||data.masterAnnualFacts.length!==10)){throw new Error("마스터북 전용 분석이 필요합니다.");}currentProfile=profile||{};document.getElementById("birthCorrectionPanel").hidden=productId!=="master_intelligence_report";if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfFile=null;pdfUrl=null;document.getElementById("pdfLink").hidden=true;pdfButton.textContent="PDF로 저장";pdfStatus.textContent="";document.getElementById("masterUpgrade").hidden=!(productId==="master_intelligence_report"&&data.report_version!=="master-battlebook-v3");document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
 
     function applyMasterTheme(){
       if(productId!=="master_intelligence_report")return;
@@ -129,12 +130,17 @@
       }finally{masterPolling=false;}
     }
     async function beginMaster(profile){
+      const preview=await masterRequest("/api/manse",{method:"POST",body:JSON.stringify(profile)});
+      const p=preview.pillars||{};
+      if(!p.day)throw Error("만세력을 확인하지 못했습니다.");
+      if(!confirm("출생정보와 만세력을 확인해주세요.\n"+profile.name+" · "+profile.birth+" "+(profile.calendarType==="lunar"?"음력":"양력")+" "+(profile.timeUnknown?"시간 미상":profile.time)+"\n양력 환산: "+(p.solarDate||profile.birth)+"\n시주 "+(profile.timeUnknown?"미상":p.hour)+" / 일주 "+p.day+" / 월주 "+p.month+" / 년주 "+p.year+"\n이 정보로 마스터북을 생성할까요?")){show(correctingBirth?"profile":(currentProfile.name?"report":"profile"));return;}
       applyMasterTheme();show("generating");
       document.getElementById("progressBar").style.width="3%";
       document.getElementById("progressText").textContent="0 / 31 챕터 검수 완료";
       document.getElementById("generateStatus").textContent="원국의 무기와 대운 스위치를 연결하고 있습니다.";
-      await masterRequest("/api/master-job",{method:"POST",body:JSON.stringify(profile)});
+      await masterRequest("/api/master-job",{method:"POST",body:JSON.stringify({...profile,correctBirthInfo:correctingBirth})});
       await followMasterJob();
+      correctingBirth=false;
     }
 
     async function initialize(){if(!authToken){location.href=`/login.html?return=${encodeURIComponent(`/report-view.html?product=${productId}`)}`;return}const check=await fetch(`/api/purchases/check?product_id=${encodeURIComponent(productId)}`,{headers:headers()});const access=await check.json();if(!access.active){show("waiting");clearTimeout(accessPoll);accessPoll=setTimeout(initialize,10000);return}clearTimeout(accessPoll);if(productId==="master_intelligence_report"){applyMasterTheme();const job=await masterRequest("/api/master-job");if(job.state==="running"){try{await followMasterJob();}catch(e){alert(e.message);fillProfile();show("profile");}return;}}const cachedResponse=await fetch(`/api/my/report?product_id=${encodeURIComponent(productId)}`,{headers:headers()});if(cachedResponse.ok){const cached=await cachedResponse.json();if(productId==="master_intelligence_report"&&(!/^master-battlebook-v[123]$/.test(cached.response?.report_version||"")||cached.response?.product_id!==productId||cached.response?.masterAnnualFacts?.length!==10)){const p=cached.profile||{};localStorage.setItem("sajuwar_report_profile",JSON.stringify(p));fillProfile();show("profile");return;}renderReport(cached.response,cached.profile);return}fillProfile();show("profile")}
@@ -237,6 +243,14 @@
       const btn=document.getElementById("masterUpgradeButton");btn.disabled=true;
       try{await beginMaster(profile);}catch(e){alert(e.message+" 기존 리포트는 유지됩니다.");show("report");}
       finally{btn.disabled=false;}
+    });
+    document.getElementById("birthCorrectionButton").addEventListener("click",()=>{
+      if(productId!=="master_intelligence_report")return;
+      correctingBirth=true;
+      localStorage.setItem("sajuwar_report_profile",JSON.stringify(currentProfile));
+      fillProfile();
+      document.getElementById("profileTitle").textContent="출생정보를 확인하고 바로잡아주세요.";
+      show("profile");
     });
     applyMasterTheme();
     initialize().catch(e=>{alert(e.message||"리포트를 불러오지 못했습니다.");location.replace("/mypage.html");});
