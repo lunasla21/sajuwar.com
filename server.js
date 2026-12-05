@@ -1145,7 +1145,7 @@ async function handleAnalyze(req, res) {
 
     if (paidProductId === "master_intelligence_report" && (paidReport || developerPreview)) {
       if (!client) return res.status(503).json({result:"마스터북 생성 서비스가 일시적으로 준비되지 않았습니다. 동일 구매권한으로 다시 시도할 수 있습니다."});
-      const currentYear = getKoreaDateParts().year;
+      const currentYear = Number(getKoreaDateParts().year);
       const annual = makeSewoon(currentYear + 1);
       const current = makeSewoon(currentYear).list[0];
       const cycles = daewoon.list || [];
