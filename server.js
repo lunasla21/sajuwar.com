@@ -1218,27 +1218,66 @@ async function handleAnalyze(req, res) {
         return "";
       };
       try{
-        const generate=async(spec,extra="")=>{
+        const generateOne=async(spec,extra="")=>{
           let feedback="";
-          for(let attempt=0;attempt<3;attempt++){
-            let completion;try{completion=await client.chat.completions.create({
-              model:"gpt-4.1-mini",temperature:0.4,max_tokens:spec.n===10?18000:6500,
-              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 챕터 집필이다. 다른 자료의 분량·목차 지시보다 아래의 지정 제목과 최소 분량을 우선한다. 분량을 채우기 위한 반복, 일반론, 허구를 금지한다."},{role:"user",content:common+"\n[이번 장]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n첫 줄 제목을 정확히 복사하고 본문만 작성한다.\n"+extra+"\n"+feedback}]
-            },{timeout:150000,maxRetries:0});}catch(error){feedback="이전 생성 요청 오류. 동일 장을 다시 작성한다.";if(attempt===2)throw error;continue;}
+          for(let attempt=0;attempt<4;attempt++){
+            let completion;
+            try{completion=await client.chat.completions.create({
+              model:"gpt-4.1-mini",temperature:0.4,max_tokens:6500,
+              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n첫 줄 제목을 정확히 복사하고 본문만 작성한다.\n"+extra+"\n"+feedback}]
+            },{timeout:150000,maxRetries:0});}
+            catch(error){feedback="이전 생성 요청 오류. 동일 항목을 다시 작성한다.";if(attempt===3)throw error;continue;}
             const output=String(completion.choices?.[0]?.message?.content||"").trim().replace(/^\s*#{1,6}\s*/,"").replace(/\*\*/g,"");
             const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec);
-            if(!issue){if(req.masterJob)req.masterJob.completed+=1;return output;}
-            feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 장 전체를 다시 집필한다.";
+            if(!issue)return output;
+            feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 항목 전체를 다시 집필한다.";
           }
           throw Error("마스터북 챕터 검수 실패: "+spec.n+" "+feedback);
         };
-        // Generate independent chapters concurrently, then synthesize the final roadmap from the validated reading.
+        const checkpoint=req.masterJob?.checkpoint;
+        const savePart=(key,value)=>{
+          if(!checkpoint)return;
+          checkpoint.parts[key]=value;
+          persistMasterCheckpoint(checkpoint);
+        };
+        const generate=async(spec,extra="")=>{
+          const key="chapter-"+spec.n;
+          const saved=checkpoint?.parts[key];
+          if(saved&&!validate(saved,spec)){if(req.masterJob)req.masterJob.completed+=1;return saved;}
+          let output;
+          if(spec.n===10&&cycles.length){
+            const sections=[];
+            for(let i=0;i<cycles.length;i+=3){
+              const batch=cycles.slice(i,i+3);
+              const parts=await Promise.allSettled(batch.map(async(d,j)=>{
+                const subkey="cycle-"+(i+j);
+                const title="["+d.startAge+"~"+d.endAge+"세 / "+d.startYear+"~"+d.endYear+"년 / "+d.ganji+" 대운]";
+                const sub={n:"10-"+(i+j+1),title,min:650,goal:"900~1150",instruction:"이 대운 하나만 분석한다. 천간·지지 각각의 실제 작용, 원국 속 활성·억제 무기와 위치, 전후 대운의 변화 및 성과 유지 조건, 현실 적용을 구체적으로 설명한다. 지나간 사건을 단정하지 않는다. 본문은 번호 목록 없이 작성한다."};
+                const existing=checkpoint?.parts[subkey];if(existing&&!validate(existing,sub))return existing;
+                const result=await generateOne(sub,"대상 대운: "+JSON.stringify(d)+"\n이전 대운: "+JSON.stringify(cycles[i+j-1]||null)+"\n다음 대운: "+JSON.stringify(cycles[i+j+1]||null));
+                savePart(subkey,result);return result;
+              }));
+              const failed=parts.find(x=>x.status==="rejected");if(failed)throw failed.reason;
+              sections.push(...parts.map(x=>x.value));
+            }
+            output=spec.title+"\n\n"+sections.join("\n\n");
+            const issue=validate(output,spec);if(issue)throw Error("대운 통합 검수 실패: "+issue);
+          }else output=await generateOne(spec,extra);
+          savePart(key,output);
+          if(req.masterJob)req.masterJob.completed+=1;
+          return output;
+        };
+        async function generateBatch(batch,extra=""){
+          const settled=await Promise.allSettled(batch.map(spec=>generate(spec,extra)));
+          const failed=settled.find(x=>x.status==="rejected");if(failed)throw failed.reason;
+          return settled.map(x=>x.value);
+        }
         for(let offset=0;offset<23;offset+=5){
           const batch=specs.slice(offset,Math.min(offset+5,23));
-          results.push(...await Promise.all(batch.map(spec=>generate(spec))));
+          results.push(...await generateBatch(batch));
         }
         const annualSummary=results.slice(12,23).map(ch=>ch.split("\n").filter((line,i,arr)=>i===0||/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(line)||i>0&&/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(arr[i-1])).join("\n")).join("\n\n");
-        for(let offset=23;offset<31;offset+=4)results.push(...await Promise.all(specs.slice(offset,offset+4).map(spec=>generate(spec,"[검수된 연도별 전략]\n"+annualSummary))));
+        for(let offset=23;offset<31;offset+=4)results.push(...await generateBatch(specs.slice(offset,offset+4),"[검수된 연도별 전략]\n"+annualSummary));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
         const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v3",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
@@ -1246,7 +1285,7 @@ async function handleAnalyze(req, res) {
         return res.json(response);
       } catch(error){
         console.error("마스터북 생성 실패:",error.message);
-        return res.status(503).json({result:"마스터북의 전체 분석을 완성하지 못했습니다. 추가 결제 없이 동일 구매권한으로 다시 생성해주세요."});
+        return res.status(503).json({result:"일부 분석의 검수가 완료되지 않았습니다. 추가 결제 없이 다시 생성하면 검수 완료된 챕터를 재사용하고 부족한 부분만 분석합니다."});
       }
     }
 
@@ -2124,6 +2163,22 @@ app.post("/api/admin/orders/:id/revoke", (req, res) => {
 
 
 const masterJobs = new Map();
+const masterCheckpointDir=path.join(process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),"master-checkpoints");
+function masterCheckpointFile(key){return path.join(masterCheckpointDir,require("crypto").createHash("sha256").update(key).digest("hex")+".json");}
+function loadMasterCheckpoint(key,profile){
+  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v3-resume-1",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
+  const file=masterCheckpointFile(key);
+  try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
+  return {fingerprint,parts:{},file,updated:Date.now()};
+}
+function persistMasterCheckpoint(cp){
+  fs.mkdirSync(masterCheckpointDir,{recursive:true,mode:0o700});
+  cp.updated=Date.now();
+  const tmp=cp.file+".tmp";
+  fs.writeFileSync(tmp,JSON.stringify({fingerprint:cp.fingerprint,parts:cp.parts,updated:cp.updated}),{encoding:"utf8",mode:0o600});
+  fs.renameSync(tmp,cp.file);
+}
+
 function masterJobKey(user){return String(user.id);}
 app.get("/api/master-job",(req,res)=>{
   res.set("Cache-Control","no-store");
@@ -2141,10 +2196,10 @@ app.post("/api/master-job",(req,res)=>{
   const key=masterJobKey(user),old=masterJobs.get(key);
   if(old?.state==="running")return res.status(202).json({state:"running",completed:old.completed,total:31});
   if([...masterJobs.values()].filter(j=>j.state==="running").length>=2)return res.status(429).json({error:"현재 다른 마스터북을 분석하고 있습니다. 기존 구매권한으로 다시 시도해주세요."});
-  const job={state:"running",completed:0,total:31,error:null};
+  const job={state:"running",completed:0,total:31,error:null,checkpoint:loadMasterCheckpoint(key,req.body||{})};
   masterJobs.set(key,job);
   const virtualReq={body:{...req.body,paidReport:true,product_id},query:{},get:(name)=>req.get(name),masterJob:job};
-  const virtualRes={code:200,status(code){this.code=code;return this;},set(){return this;},json(data){if(this.code>=400){job.state="failed";job.error=data.result||data.error||"분석 실패";}else{job.state="done";job.completed=31;}return this;},type(){return this;},send(data){job.state="failed";job.error=String(data);return this;}};
+  const virtualRes={code:200,status(code){this.code=code;return this;},set(){return this;},json(data){if(this.code>=400){job.state="failed";job.error=data.result||data.error||"분석 실패";}else{job.state="done";job.completed=31;try{fs.unlinkSync(job.checkpoint.file);}catch{}}return this;},type(){return this;},send(data){job.state="failed";job.error=String(data);return this;}};
   res.status(202).json({state:"running",completed:0,total:31});
   Promise.resolve().then(()=>handleAnalyze(virtualReq,virtualRes)).catch(err=>{job.state="failed";job.error="마스터북 분석을 완료하지 못했습니다. 다시 시도해주세요.";console.error("master job failure",err.message);}).finally(()=>{if(job.state==="running"){job.state="failed";job.error="생성 결과를 확인하지 못했습니다.";}setTimeout(()=>{if(masterJobs.get(key)===job)masterJobs.delete(key);},3600000).unref();});
 });
