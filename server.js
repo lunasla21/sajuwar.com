@@ -1150,9 +1150,13 @@ async function handleAnalyze(req, res) {
       const currentYear = Number(getKoreaDateParts().year);
       const annual = makeSewoon(currentYear + 1);
       const current = makeSewoon(currentYear).list[0];
-      const cycles = daewoon.list || [];
+      const dayStem = pillars.day[0];
+      const stemFacts = Object.keys(stemPolarity).map(stem => stem + "=" + getTenGod(dayStem, stem)).join(", ");
+      const branchFacts = Object.entries(hiddenStems).map(([branch, stems]) => branch + "=" + stems.map(stem => stem + "(" + getTenGod(dayStem, stem) + ")").join("·")).join(", ");
+      const cycles = (daewoon.list || []).map(d => ({...d, stemTenGod:getTenGod(dayStem,d.ganji[0]), hiddenTenGods:(hiddenStems[d.ganji[1]]||[]).map(stem=>({stem,tenGod:getTenGod(dayStem,stem)}))}));
       const annualFacts = annual.list.map(y => ({
         ...y,
+        stemTenGod:getTenGod(dayStem,y.stem), hiddenTenGods:(hiddenStems[y.branch]||[]).map(stem=>({stem,tenGod:getTenGod(dayStem,stem)})),
         cycles: cycles.filter(d => y.year >= d.startYear && y.year <= d.endYear),
         transition: cycles.filter(d => y.year === d.startYear).map(d => d.ganji)
       }));
@@ -1163,6 +1167,8 @@ async function handleAnalyze(req, res) {
         getPrivateRulesGuidance(), getReconstructedReadingGuidance(),
         "고객 기본정보: "+JSON.stringify({name,gender:genderLabel,calendar:calendarLabel,timeUnknown,pillars}),
         hiddenSummary, freeAnalysisEvidence,
+        "최우선 고정 십성표 (일간 "+dayStem+"): "+stemFacts,
+        "최우선 고정 지장간표: "+branchFacts,
         "대운 계산 결과: "+JSON.stringify(daewoon),
         "현재 세운: "+JSON.stringify(current),
         "현재 대운: "+JSON.stringify(currentCycle||null),
@@ -1175,6 +1181,7 @@ async function handleAnalyze(req, res) {
         "고객의 직업·결혼·질병·과거 사건을 지어내지 않는다. 전환 연도는 정확한 교운일이 제공되지 않으면 두 대운의 경계 가능성을 명시한다. 출생시간 미상은 시주와 그에 의존하는 판단을 제외한다. 제공 범위 밖의 대운, 월운을 만들지 않는다.",
         "명리 해석은 가능성과 조건부 전략으로 제시하며 재물·취업·결혼 등 결과를 보장하지 않는다. 건강 진단이나 투자 매매 지시를 하지 않는다. 일반적인 조언보다 명리 근거와 현실 행동의 연결이 핵심이다.",
         "내부 데이터는 판단 원칙으로만 활용하고 고객 고유 사례나 출처, 자료명, 내부 규칙을 공개하지 않는다. 가상의 고객 반응, 맞아요/맞아 같은 추임새, 반복되는 문장, 마크다운 구분선은 금지한다.",
+        "십성표와 지장간표는 절대 변경하지 않는다. 원국·대운·세운의 동일 글자는 동일 십성이다. 수생목 방향을 뒤집지 않는다. 지지 반합을 충형으로 부르지 않는다. 과거 대운은 과거 시제로 작성한다. 맞아요, 맞아, 그렇죠 같은 대화체를 단 한 번도 쓰지 않는다.",
         "지정된 번호와 제목을 각 장 첫 줄에 정확히 출력한다. 하위 항목은 숫자 번호 대신 [소제목] 형식으로 표시한다. 각 장은 충분한 설명과 여러 문단으로 작성하며 제목 뒤에 지시문을 그대로 붙이지 않는다."
       ].join("\n");
       const baseChapters = [
@@ -1195,7 +1202,7 @@ async function handleAnalyze(req, res) {
         if(n===8||n===9){min=1500;goal="1800~2400";instruction="실제 원국 지장간마다 천간 글자와 십성, 원국 위치, 대운 스위치 간지와 연도 범위, 세운 발동 후보 연도, 제약 조건을 독립적으로 제시한다. [무기 해금표] 아래 각 무기를 별도 문단으로 쓰고 잠복·준비·발동·제어 상태를 조건부로 판단한다. 단순 동일 오행이 들어왔다고 해금 확정하지 않는다.";}
         if(n===10){min=Math.max(1800,cycles.length*650);goal=String(Math.max(2200,cycles.length*850));instruction="모든 계산 대운을 [연령 / 연도 / 간지]별 독립 분석. 무기의 해금과 억제, 이전 대운 대비 변화, 천간과 지지 각각의 작용, 다음 대운에서 성과를 지속할 조건을 밝힌다. 과거 사건은 가정하지 않는다.";}
         if(n===11||n===12){min=1600;goal="2000~2500";instruction="현재 또는 다음 대운의 핵심·보조 무기, 원국 위치, 천간 투출 및 지지 상호작용, 세운 실행 후보 연도, 발동과 제어 조건, 이전·다음 대운에서의 지속성, 실제 행동을 독립적으로 분석한다.";}
-        if(n>=13&&n<=23){min=1600;goal="2000~2500";instruction="다음 소제목을 정확히 독립 줄에 작성: "+yearlyFields.join(", ")+". [핵심 전략] 다음에 공격·확장·방어·준비·전환 중 하나를 명시. [발동 무기] 안에는 "+weaponFields.map(x=>"["+x+"]").join(", ")+"를 모두 독립 줄로 포함한다. [핵심 무기]는 첫 줄에 실제 원국 글자 한자와 십성 및 무기 이름, 없으면 '직접 해금 근거 부족'이라고 명시한다. [원국 위치]는 실제 주와 지장간, [대운 스위치]는 실제 대운 간지와 연도 범위, [세운 타이밍]은 실제 해당 연도와 간지, [발동 근거]는 투출·통근·생극·합충형해파 중 실제 성립 관계, [제약 조건]은 무기를 쓰지 말아야 하는 조건, [지속성]은 다음 대운에서 유지 가능한지, [현실 행동]은 검증 가능한 행동. 무기와 시기를 첫머리에서 명확히 답한다. 동일 오행만으로 발동을 확정하지 않고 원국에 없는 무기는 외부 지원군으로 구별한다. 각 분야는 해당 연도 특유의 근거와 실행 조건을 설명한다.";}
+        if(n>=13&&n<=23){min=1600;goal="2000~2500";instruction="다음 소제목을 정확히 독립 줄에 작성: "+yearlyFields.join(", ")+". [핵심 전략] 다음에 공격·확장·방어·준비·전환 중 하나를 명시. [발동 무기] 안에는 "+weaponFields.map(x=>"["+x+"]").join(", ")+"를 모두 독립 줄로 포함한다. [핵심 무기]는 첫 줄에 실제 원국 글자 한자와 십성 및 무기 이름, 없으면 '직접 해금 근거 부족'이라고 명시한다. [원국 위치]는 실제 주와 지장간, [대운 스위치]는 실제 대운 간지와 연도 범위, [세운 타이밍]은 실제 해당 연도와 간지, [발동 근거]는 투출·통근·생극·합충형해파 중 실제 성립 관계, [제약 조건]은 무기를 쓰지 말아야 하는 조건, [지속성]은 다음 대운에서 유지 가능한지, [현실 행동]은 검증 가능한 행동. 무기와 시기를 첫머리에서 명확히 답한다. 동일 오행만으로 발동을 확정하지 않고 원국에 없는 무기는 외부 지원군으로 구별한다. 각 분야는 해당 연도 특유의 근거와 실행 조건을 설명한다. 공격은 무엇을 확보할지(직무·고객·계약·시험 등), 확장은 무엇을 확대할지, 방어는 무엇을 보호할지, 준비는 준비 대상·완료 기준·후속 실행 후보 연도, 전환은 무엇에서 무엇으로 바꿀지 명시한다. 전략 유형을 막연한 준비나 전환으로 회피하지 말고 실제 근거가 있는 경우 공격·확장·방어를 적극 구분한다. 비율을 맞추기 위해 명리 판단을 조작하지 않는다. [핵심 전략] 첫 줄에는 유형과 구체 대상 및 실행 행동을 함께 쓴다. [현실 행동]에는 구체적인 행동 2개 이상과 완료 기준을 작성한다.";}
         if(n>=24&&n<=29){min=950;goal="1200~1600";instruction="분야별로 가장 주목할 실제 연도 2~3개와 주의할 연도를 비교한다. 무기 글자와 십성, 대운과 세운의 연결, 현실 실행 및 지속성 조건을 반드시 함께 설명한다. 연도별 검수 결과와 일치해야 한다.";}
         if(n===30){min=900;goal="1300~1800";instruction="검수된 10개 연도 각각에 연도·간지·전략 유형·핵심 무기·해금 근거·제약·실행 행동을 정리한다. 전략을 새로 만들어내지 말고 제공된 연간 분석을 그대로 연결한다.";}
         if(n===31){min=850;goal="1100~1500";instruction="핵심 무기별 최초 준비 시기, 실제 실행 후보 시기, 유지 및 방어 시기를 종합하고 즉시 할 행동을 정리한다. 원국 설명 반복 금지.";}
@@ -1207,6 +1214,9 @@ async function handleAnalyze(req, res) {
         const first=(lines.shift()||"").replace(/^\s*#{1,6}\s*/,"").replace(/\*\*/g,"").trim();
         const body=lines.join("\n").trim();
         if(first!==spec.title)return "지정 제목 불일치";
+        if(/맞아요|맞아\s*[,，.!]|그렇죠/.test(body))return "금지된 대화체";
+        const tenGodPattern=/([甲乙丙丁戊己庚辛壬癸])\s*(?:\([木火土金水목화토금수]\)|[木火土金水목화토금수])?\s*(?:은|는|이|가|의|[:：=])?\s*\(?\s*(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)/g;
+        for(const m of body.matchAll(tenGodPattern))if(getTenGod(dayStem,m[1])!==m[2])return "십성 불일치: "+m[1]+"="+getTenGod(dayStem,m[1]);
         if(body.replace(/\s/g,"").length<spec.min)return "본문 최소 분량 미달: "+body.replace(/\s/g,"").length+"/"+spec.min;
         if(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\d{1,2}[.)、]\s+\S/m.test(body))return "다른 번호 제목 또는 번호 목록 포함";
         if(spec.n>=13&&spec.n<=23){
@@ -1271,7 +1281,10 @@ async function handleAnalyze(req, res) {
             }
             output=spec.title+"\n\n"+sections.join("\n\n");
             const issue=validate(output,spec);if(issue)throw Error("대운 통합 검수 실패: "+issue);
-          }else output=await generateOne(spec,extra);
+          }else {
+            const target = spec.n===13 ? {...current,stemTenGod:getTenGod(dayStem,current.stem),cycles:currentCycle?[currentCycle]:[]} : spec.n>=14&&spec.n<=23 ? annualFacts[spec.n-14] : null;
+            output=await generateOne(spec,extra+(target?"\n[이 장의 확정 대상 연도 및 대운]\n"+JSON.stringify(target)+"\n다른 연도의 대운을 대상 연도의 대운으로 쓰지 않는다.":""));
+          }
           savePart(key,output);
           if(req.masterJob)req.masterJob.completed+=1;
           return output;
@@ -1289,7 +1302,7 @@ async function handleAnalyze(req, res) {
         for(let offset=23;offset<31;offset+=4)results.push(...await generateBatch(specs.slice(offset,offset+4),"[검수된 연도별 전략]\n"+annualSummary));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
-        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v3",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
+        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v4",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
         if(paidReport&&paidUser)orderStore.saveReportCache({user_id:paidUser.id,product_id:paidProductId,profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},response,ttl_ms:10*365*24*60*60*1000});
         return res.json(response);
       } catch(error){
@@ -1790,7 +1803,7 @@ app.get("/api/my/report", (req, res) => {
     return sendPurchaseRequired(res);
   }
   const cached = orderStore.getReportCache({ user_id: user.id, product_id: productId });
-  if (!cached || cached.response?.calculator_version !== "manseryeok-2.0.0") {
+  if (!cached || cached.response?.calculator_version !== "manseryeok-2.0.0" || (productId === "master_intelligence_report" && cached.response?.report_version !== "master-battlebook-v4")) {
     return res.status(404).json({
       error: cached ? "정확도 개선 후 다시 생성이 필요한 리포트입니다." : "아직 생성된 리포트가 없습니다.",
       cached: false,
@@ -2175,7 +2188,7 @@ const masterJobs = new Map();
 const masterCheckpointDir=path.join(process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),"master-checkpoints");
 function masterCheckpointFile(key){return path.join(masterCheckpointDir,require("crypto").createHash("sha256").update(key).digest("hex")+".json");}
 function loadMasterCheckpoint(key,profile){
-  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v3-resume-1",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
+  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-1",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
   const file=masterCheckpointFile(key);
   try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
   return {fingerprint,parts:{},file,updated:Date.now()};
