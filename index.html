@@ -3742,7 +3742,7 @@
           선택의 타이밍을 찾는 전략 지도입니다.
         </p>
         <div class="hero-actions" aria-label="주요 행동">
-          <a href="#sajuForm">내 사주의 무기 찾기 →</a>
+          <a href="#sajuForm">무료로 나의 전쟁터 확인하기 →</a>
           <a class="secondary-link" href="#weapon-system">SAJU WAR 알아보기 ↓</a>
         </div>
       </div>
@@ -3752,30 +3752,11 @@
       </div>
     </section>
 
-    <section class="journey-strip" id="weapon-system" aria-label="SAJU WAR 분석 구조">
-      <div class="journey-step"><small>01</small><strong>WEAPON</strong><span>내가 가진 힘</span></div>
-      <div class="journey-step"><small>02</small><strong>SWITCH</strong><span>힘이 켜지는 조건</span></div>
-      <div class="journey-step"><small>03</small><strong>TIMING</strong><span>움직여야 할 시기</span></div>
-      <div class="journey-step"><small>04</small><strong>STRATEGY</strong><span>지금 해야 할 행동</span></div>
-    </section>
-
-    <section class="quest-return" aria-label="SAJU WAR 퀘스트와 커뮤니티">
-      <div>
-        <p class="eyebrow">QUEST SYSTEM · 다시 열림</p>
-        <h2>오늘의 선택을<br>작전으로 바꾸세요.</h2>
-        <p>나의 전장에서 작은 미션을 완료하고 XP를 쌓아보세요. Level, Guild, War Room에서 선택과 실행의 기록을 계속 이어갈 수 있습니다.</p>
-      </div>
-      <div class="quest-return-actions">
-        <a href="/strategy-room.html">오늘의 퀘스트 시작 →</a>
-        <span>QUEST · XP · LEVEL · GUILD · WAR ROOM</span>
-      </div>
-    </section>
-
     <section class="input-band" aria-label="사주 입력">
       <form class="panel birth-panel" id="sajuForm">
         <div class="free-analysis-heading">
           <p class="eyebrow">FREE PREVIEW · 전투 유형</p>
-          <h2>생년월일을 입력하고<br>내 사주의 무기를 분석하세요.</h2>
+          <h2>생년월일을 입력하고<br>나의 전쟁터를 무료로 확인하세요.</h2>
           <p>무료로 전투 유형의 첫 단서를 확인하고, 1,000원 사주에서 전체 전장을 열어보세요.</p>
         </div>
         <div class="field-grid">
@@ -3828,7 +3809,7 @@
           </label>
         </div>
         <div class="button-row">
-          <button type="submit">내 사주의 무기 찾기 →</button>
+          <button type="submit">무료로 나의 전쟁터 확인하기 →</button>
           <button class="secondary" type="button" onclick="openPaidReport()">결제하고 전체보기</button>
           <button class="secondary" type="button" onclick="downloadPDF()">PDF 저장</button>
         </div>
@@ -3854,7 +3835,7 @@
           <div>
             <p class="eyebrow">전투 유형 미리보기 안내</p>
             <h2 class="section-title">입력하면 나의 전투 유형을 확인합니다</h2>
-            <p class="small">전투 유형·핵심 무기 한 가지·짧은 해석을 확인합니다. 전체 풀이는 1,000원 사주에서 이어집니다.</p>
+            <p class="small">일간의 물상·태어난 계절·오행 비율을 확인합니다. 필요한 무기와 전체 풀이는 1,000원 사주에서 이어집니다.</p>
             <div class="guide-grid" style="margin-top:18px">
               <article class="guide-card">
                 <strong>1. 원국의 계절</strong>
@@ -3866,17 +3847,36 @@
               </article>
               <article class="guide-card">
                 <strong>3. 육친 흐름</strong>
-                <p>재물·직업·관계의 쓰임</p>
+                <p>유료 해석에서 확인</p>
               </article>
               <article class="guide-card">
                 <strong>4. 대운·세운</strong>
-                <p>지금 움직이는 운의 방향</p>
+                <p>유료 해석에서 확인</p>
               </article>
             </div>
           </div>
         </div>
       </div>
     </main>
+
+    <section class="journey-strip" id="weapon-system" aria-label="SAJU WAR 분석 구조">
+      <div class="journey-step"><small>01</small><strong>WEAPON</strong><span>내가 가진 힘</span></div>
+      <div class="journey-step"><small>02</small><strong>SWITCH</strong><span>힘이 켜지는 조건</span></div>
+      <div class="journey-step"><small>03</small><strong>TIMING</strong><span>움직여야 할 시기</span></div>
+      <div class="journey-step"><small>04</small><strong>STRATEGY</strong><span>지금 해야 할 행동</span></div>
+    </section>
+
+    <section class="quest-return" aria-label="SAJU WAR 퀘스트와 커뮤니티">
+      <div>
+        <p class="eyebrow">QUEST SYSTEM · 다시 열림</p>
+        <h2>오늘의 선택을<br>작전으로 바꾸세요.</h2>
+        <p>나의 전장에서 작은 미션을 완료하고 XP를 쌓아보세요. Level, Guild, War Room에서 선택과 실행의 기록을 계속 이어갈 수 있습니다.</p>
+      </div>
+      <div class="quest-return-actions">
+        <a href="/strategy-room.html">오늘의 퀘스트 시작 →</a>
+        <span>QUEST · XP · LEVEL · GUILD · WAR ROOM</span>
+      </div>
+    </section>
 
     <section class="strategy-upsell" id="strategyUpsell" aria-labelledby="strategy-map-title" hidden>
       <div>
@@ -4801,7 +4801,7 @@
     function showPaidEntryForm() {
       const form = document.getElementById("sajuForm");
       document.getElementById("paidAccessNotice")?.remove();
-      form.querySelector('button[type="submit"]').textContent = "내 사주의 무기 찾기 →";
+      form.querySelector('button[type="submit"]').textContent = "무료로 나의 전쟁터 확인하기 →";
       form.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
@@ -5605,7 +5605,15 @@
     function renderFreeReportSequence(name, data, includePaidPrompt = true) {
       if (data.access_level === "preview") {
         const sample = data.preview || {};
-        return `<section class="box weapon-reveal"><p class="eyebrow">FREE WEAPON PREVIEW</p><h2>${escapeHtml(name)}님의 전투 유형</h2><h3>${escapeHtml(sample.type || "")}</h3><p>핵심 무기 · ${escapeHtml(sample.weapon || "")}</p><p>${escapeHtml(sample.summary || "")}</p><p>${escapeHtml(sample.basis || "")}</p><a class="button" href="/payment.html?product=premium_report">1,000원으로 내 전장 전체 열기 →</a></section>`;
+        const cols = [["시주","hour"],["일주","day"],["월주","month"],["년주","year"]];
+        const bars = Object.entries(sample.counts || {}).map(([el,count])=>{
+          const pct = sample.total ? Math.round(count/sample.total*1000)/10 : 0;
+          return `<div style="display:grid;grid-template-columns:32px 1fr 55px;gap:10px;align-items:center;margin:8px 0"><strong>${escapeHtml(el)}</strong><div style="height:9px;background:#7774;border-radius:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#c6a56c"></div></div><span>${pct}%</span></div>`;
+        }).join("");
+        return `<section class="box weapon-reveal"><p class="eyebrow">FREE PREVIEW · 무료 맛보기</p><h2>${escapeHtml(name)}님의 전쟁터</h2><div class="weapon-reveal-mark">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.season || "")}의 ${escapeHtml(sample.image || "")}</h3><p>${escapeHtml(sample.basis || "")}</p><p>${escapeHtml(sample.battle || "")}</p><p>${escapeHtml(sample.summary || "")}</p></section>
+          <section class="box"><h2 class="section-title">나의 사주 원국</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center">${cols.map(([label,key])=>`<div><strong>${label}</strong><p style="font-size:1.3em">${renderGanji(data.pillars?.[key] || "미상")}</p></div>`).join("")}</div><h3>표면 오행 비율</h3>${bars}<p class="small">표면 글자 기준이며 월령과 지장간의 실제 세력은 별도 판단합니다.${data.timeUnknown ? " 출생시간 미상으로 3주 기준입니다." : ""}</p></section>
+          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 잠금 해제</p><h2 class="section-title">아직 발견하지 못한 나의 운명</h2>${(sample.questions||[]).map(q=>`<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
+
       }
       const primaryWeapon = getPrimaryWeapon(data.pillars);
       const personalizedReport = cleanText(data.result);
@@ -6333,6 +6341,15 @@
           return;
         }
 
+        if (data.access_level === "preview") {
+          lastPremiumContext = null;
+          lastFullResult = "";
+          result.innerHTML = renderFreeReportSequence(name, data, true);
+          document.getElementById("strategyUpsell").hidden = true;
+          document.getElementById("report").scrollIntoView({ behavior: "smooth", block: "start" });
+          showToast("무료 전장 맛보기가 열렸습니다.");
+          return;
+        }
         const report = cleanText(data.result);
         if (forcePaid && canViewPaidReport()) {
           lastPremiumContext = {
