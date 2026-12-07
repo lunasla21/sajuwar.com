@@ -11,14 +11,24 @@ const TYPES = {
   壬: ['탐색형 전략가', '넓게 연결하는 사고력', '흐름을 탐색하며 여러 가능성을 연결하는 힘을 상징합니다. 선택지 두 개의 차이를 비교해보세요.'],
   癸: ['통찰형 전략가', '맥락을 읽는 섬세함', '작은 단서에서 상황의 맥락을 살피는 힘을 상징합니다. 떠오른 생각 하나를 기록해 구체화해보세요.'],
 };
+const ELEMENTS = {甲:'목',乙:'목',丙:'화',丁:'화',戊:'토',己:'토',庚:'금',辛:'금',壬:'수',癸:'수',寅:'목',卯:'목',巳:'화',午:'화',辰:'토',戌:'토',丑:'토',未:'토',申:'금',酉:'금',亥:'수',子:'수'};
+const SEASONS = {寅:'초봄',卯:'봄',辰:'늦봄',巳:'초여름',午:'여름',未:'늦여름',申:'초가을',酉:'가을',戌:'늦가을',亥:'초겨울',子:'겨울',丑:'늦겨울'};
+const IMAGES = {甲:'큰 나무',乙:'풀과 꽃',丙:'태양',丁:'등불',戊:'산과 대지',己:'밭과 흙',庚:'단단한 쇠',辛:'정교한 금속',壬:'큰 물',癸:'비와 이슬'};
+const SEASON_POWER = {寅:'목',卯:'목',辰:'토',巳:'화',午:'화',未:'토',申:'금',酉:'금',戌:'토',亥:'수',子:'수',丑:'토'};
 function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = 'solar' }) {
-  const stem = String(pillars.day || '')[0];
-  const [type, weapon, summary] = TYPES[stem] || ['탐색 중인 전략가', '나의 가능성', '입력 정보를 확인하고 오늘 해볼 작은 행동 하나를 정해보세요.'];
-  const basis = `일간 ${stem || '미확인'} 기준의 짧은 미리보기입니다. 전체 원국에 따라 해석은 달라집니다.${timeUnknown ? ' 태어난 시간은 미상으로 처리했습니다.' : ''}`;
-  return { access_level: 'preview', preview: { type, weapon, summary, basis },
-    result: `${name}님의 전투 유형\n${type}\n핵심 무기: ${weapon}\n${summary}\n${basis}`,
-    // Keep calculator fields for older clients; paid timelines/evidence/text are never sent.
-    pillars: { ...pillars, ...(timeUnknown ? { hour: '미상' } : {}) }, timeUnknown, calendarType,
-    upgrade: { product_id: 'premium_report', amount: 1000, url: '/payment.html?product=premium_report' } };
+  const stem = String(pillars.day || '')[0], branch = String(pillars.month || '')[1];
+  const [type, , summary] = TYPES[stem] || ['탐색 중인 전략가', '', '입력 정보를 확인해 주세요.'];
+  const counts = {목:0,화:0,토:0,금:0,수:0};
+  for(const key of (timeUnknown ? ['year','month','day'] : ['year','month','day','hour'])) for(const ch of String(pillars[key]||'')) if(ELEMENTS[ch]) counts[ELEMENTS[ch]]++;
+  const total = Object.values(counts).reduce((a,b)=>a+b,0);
+  const max = Math.max(...Object.values(counts));
+  const dominant = Object.keys(counts).filter(k=>counts[k]===max && max>0).join('·');
+  const absent = Object.keys(counts).filter(k=>counts[k]===0).join('·');
+  const season = SEASONS[branch] || '계절 미상';
+  const image = IMAGES[stem] || '중심 기운';
+  const basis = `월지 ${branch||'미상'}의 ${season} 환경에서 일간 ${stem||'미상'}은 ${image}의 물상으로 읽습니다. 계절의 중심 기운은 ${SEASON_POWER[branch]||'미확인'}이며, 표면에서 많이 나타나는 오행은 ${dominant||'미확인'}입니다. 두 기준이 항상 같은 것은 아닙니다.`;
+  const battle = `원국은 오행이 서로 생하고 제어하는 전쟁터입니다. ${absent ? '표면에 나타나지 않는 '+absent+' 기운도 지장간에 존재할 수 있습니다.' : '다섯 오행이 모두 표면에 나타나지만 각 기운의 실제 역할은 다릅니다.'} 개수만으로 강약이나 필요한 무기를 확정하지 않습니다.`;
+  const questions = ['내 사주에서 반드시 살려야 하는 글자는 무엇일까?', '나에게 맞는 재물·직업·인연의 방향은 무엇일까?', '현재 대운은 내 전장에 어떤 환경을 만드는가?'];
+  return {access_level:'preview',preview:{type,summary,basis,battle,stem,season,image,counts,total,questions},result:[basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
 }
 module.exports = { buildFreePreview };
