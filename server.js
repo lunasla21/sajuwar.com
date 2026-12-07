@@ -1182,12 +1182,13 @@ async function handleAnalyze(req, res) {
         "명리 해석은 가능성과 조건부 전략으로 제시하며 재물·취업·결혼 등 결과를 보장하지 않는다. 건강 진단이나 투자 매매 지시를 하지 않는다. 일반적인 조언보다 명리 근거와 현실 행동의 연결이 핵심이다.",
         "내부 데이터는 판단 원칙으로만 활용하고 고객 고유 사례나 출처, 자료명, 내부 규칙을 공개하지 않는다. 가상의 고객 반응, 맞아요/맞아 같은 추임새, 반복되는 문장, 마크다운 구분선은 금지한다.",
         "십성표와 지장간표는 절대 변경하지 않는다. 원국·대운·세운의 동일 글자는 동일 십성이다. 수생목 방향을 뒤집지 않는다. 지지 반합을 충형으로 부르지 않는다. 과거 대운은 과거 시제로 작성한다. 맞아요, 맞아, 그렇죠 같은 대화체를 단 한 번도 쓰지 않는다.",
+        "초반 정밀 분석은 일반적인 운세 요약이 아니라 고객 원국의 글자별 인과관계를 설명하는 장문의 상담이다. 일지 지장간을 개인의 핵심 잠재력으로 보고, 대운은 발휘 환경과 준비 조건, 세운은 실제 작용의 계기로 구분한다. 한쪽으로 치우친 오행은 충이 들어올 때 지장간의 변화 가능성을 확인한다. 월지의 계절과 열매를 맺는 환경을 우선하되 제공된 전문 관법의 일간별 예외를 존중한다. 재물과 명예의 물상 해석은 십성 계산과 별도로 설명한다. 결혼은 지지 관계와 배우자 궁을 함께 보고 충이나 합만으로 단정하지 않는다. 이직·사업·계약은 이후 운의 지속 가능성 및 현실 조건까지 설명한다.",
         "지정된 번호와 제목을 각 장 첫 줄에 정확히 출력한다. 하위 항목은 숫자 번호 대신 [소제목] 형식으로 표시한다. 각 장은 충분한 설명과 여러 문단으로 작성하며 제목 뒤에 지시문을 그대로 붙이지 않는다."
       ].join("\n");
       const baseChapters = [
-        "1. 나의 원국 전장과 핵심 무기", "2. 월령과 일간의 전투 조건", "3. 오행 군단의 동맹과 충돌",
-        "4. 천간과 지지의 무기 운용 구조", "5. 십성별 실전 경쟁력",
-        "6. 강한 군단을 따를 것인가 제어할 것인가", "7. 원국의 승부 조건과 보조 무기",
+        "1. 사주 원국과 오행의 전쟁 구도", "2. 계절 분석과 일간의 생존력", "3. 원국의 생극합충과 세력 분석",
+        "4. 성격과 기질: 천간과 지지", "5. 타고난 재물운과 결실의 구조",
+        "6. 직업운과 사업운", "7. 배우자운과 원국의 필요한 무기",
         "8. 숨겨진 무기 창고", "9. 무기별 해금 조건과 사용 금지 조건",
         "10. 인생 전체 대운 스위치 지도", "11. 현재 대운의 활성 무기", "12. 다음 대운의 무기 교체와 지속성",
         "13. "+currentYear+"년 현재 전장"
@@ -1199,6 +1200,19 @@ async function handleAnalyze(req, res) {
       const specs=[...baseChapters,...yearly,...lastChapters].map((title,i)=>{
         const n=i+1;
         let min=650,goal="850~1100",instruction="원국 자체의 성격풀이를 반복하지 않는다. 이 장의 판단이 어떤 무기를 언제 활용할 수 있는지에 연결되는 근거를 설명한다. 실제 간지와 위치를 사용한다.";
+        if(n>=1&&n<=7){
+          const opening=[
+            ["원국의 핵심 구조","표면 오행과 실제 세력","한 사람의 전쟁 구도"],
+            ["태어난 계절의 물상","일간의 생존력","계절과 원국의 대립"],
+            ["천간의 생극합","지지의 합충형파","유리한 조건과 제약"],
+            ["천간에 드러난 성격","지지의 실제 내면","사회생활과 관계"],
+            ["타고난 재물 구조","재물의 성장과 축적","재물을 지키는 조건"],
+            ["직업 적성과 전문성","직장과 사업의 선택","경제적 결실의 조건"],
+            ["배우자 별과 배우자 궁","인연과 결혼생활","필요한 무기와 살려야 할 글자"]
+          ][n-1];
+          min=1100;goal="1500~2000";
+          instruction="다음 소제목을 각각 독립 줄에 반드시 표시: "+opening.map(x=>"["+x+"]").join(", ")+". 상담 고객에게 직접 전달하는 완결된 정밀 분석을 작성한다. 실제 글자와 위치, 계절 물상, 생극의 인과관계, 생활 속 의미를 연결한다. 표면 오행 비율과 월령의 실제 세력을 구별하고, 전통 십성 재성과 별도의 물상론적 재물·명예 해석을 혼동하지 않는다. 이론 나열이나 상투적 전쟁 구호 대신 구체적이고 자연스러운 상담 문단으로 작성한다. 과거와 미래 사건을 확정하지 않는다.";
+        }
         if(n===8||n===9){min=1500;goal="1800~2400";instruction="실제 원국 지장간마다 천간 글자와 십성, 원국 위치, 대운 스위치 간지와 연도 범위, 세운 발동 후보 연도, 제약 조건을 독립적으로 제시한다. [무기 해금표] 아래 각 무기를 별도 문단으로 쓰고 잠복·준비·발동·제어 상태를 조건부로 판단한다. 단순 동일 오행이 들어왔다고 해금 확정하지 않는다.";}
         if(n===10){min=Math.max(1800,cycles.length*650);goal=String(Math.max(2200,cycles.length*850));instruction="모든 계산 대운을 [연령 / 연도 / 간지]별 독립 분석. 무기의 해금과 억제, 이전 대운 대비 변화, 천간과 지지 각각의 작용, 다음 대운에서 성과를 지속할 조건을 밝힌다. 과거 사건은 가정하지 않는다.";}
         if(n===11||n===12){min=1600;goal="2000~2500";instruction="현재 또는 다음 대운의 핵심·보조 무기, 원국 위치, 천간 투출 및 지지 상호작용, 세운 실행 후보 연도, 발동과 제어 조건, 이전·다음 대운에서의 지속성, 실제 행동을 독립적으로 분석한다.";}
@@ -1302,7 +1316,7 @@ async function handleAnalyze(req, res) {
         for(let offset=23;offset<31;offset+=4)results.push(...await generateBatch(specs.slice(offset,offset+4),"[검수된 연도별 전략]\n"+annualSummary));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
-        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v4",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
+        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v4",analysis_revision:"deep-opening-1",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
         if(paidReport&&paidUser)orderStore.saveReportCache({user_id:paidUser.id,product_id:paidProductId,profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},response,ttl_ms:10*365*24*60*60*1000});
         return res.json(response);
       } catch(error){
@@ -1803,7 +1817,7 @@ app.get("/api/my/report", (req, res) => {
     return sendPurchaseRequired(res);
   }
   const cached = orderStore.getReportCache({ user_id: user.id, product_id: productId });
-  if (!cached || cached.response?.calculator_version !== "manseryeok-2.0.0" || (productId === "master_intelligence_report" && cached.response?.report_version !== "master-battlebook-v4")) {
+  if (!cached || cached.response?.calculator_version !== "manseryeok-2.0.0" || (productId === "master_intelligence_report" && (cached.response?.report_version !== "master-battlebook-v4" || cached.response?.analysis_revision !== "deep-opening-1"))) {
     return res.status(404).json({
       error: cached ? "정확도 개선 후 다시 생성이 필요한 리포트입니다." : "아직 생성된 리포트가 없습니다.",
       cached: false,
@@ -2188,7 +2202,7 @@ const masterJobs = new Map();
 const masterCheckpointDir=path.join(process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),"master-checkpoints");
 function masterCheckpointFile(key){return path.join(masterCheckpointDir,require("crypto").createHash("sha256").update(key).digest("hex")+".json");}
 function loadMasterCheckpoint(key,profile){
-  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-1",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
+  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-2-deep",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
   const file=masterCheckpointFile(key);
   try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
   return {fingerprint,parts:{},file,updated:Date.now()};
