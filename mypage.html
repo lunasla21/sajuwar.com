@@ -148,7 +148,7 @@
       document.getElementById("empty").style.display = orders.length ? "none" : "block";
       document.getElementById("ordersBody").innerHTML = orders.map((order) => `
         <tr>
-          <td>${escapeHtml(order.product_name)}</td>
+          <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}</td>
           <td>${escapeHtml(order.id)}</td>
           <td>${paymentMethodLabel(order.payment_method)}</td>
           <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>
