@@ -1,3 +1,5 @@
+const { buildFreeDossier } = require('./free_dossier');
+
 // Bounded preview: day-stem archetype plus actual month and day-branch roles.
 const TYPES = {
   甲: ['개척형 전략가', '방향을 세우는 추진력', '지도 끝에 길이 끊겼습니다. 목표를 정하고 첫 발자국을 남기는 힘이 이번 보고의 핵심입니다.'],
@@ -22,7 +24,8 @@ function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = '
   for(const key of (timeUnknown ? ['year','month','day'] : ['year','month','day','hour'])) for(const ch of String(pillars[key]||'')) if(ELEMENTS[ch]) counts[ELEMENTS[ch]]++;
   const total = Object.values(counts).reduce((a,b)=>a+b,0);
   const max = Math.max(...Object.values(counts));
-  const dominant = Object.keys(counts).filter(k=>counts[k]===max && max>0).join('·');
+  const leaders = Object.keys(counts).filter(k=>counts[k]===max && max>0);
+  const dominant = leaders.join('·');
   const absent = Object.keys(counts).filter(k=>counts[k]===0).join('·');
   const season = SEASONS[branch] || '계절 미상';
   const image = IMAGES[stem] || '중심 기운';
@@ -52,6 +55,7 @@ function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = '
   const underground = !total ? '' : absent ? ` 겉에 보이지 않는 ${absent} 기운은 지장간에 숨어 있을 수 있습니다.` : ' 다섯 오행이 모두 지도 위에 모습을 드러냈습니다.';
   const battle = `${surface} 오행은 서로 돕고 견제합니다.${underground} 실제 세력은 계절과 서로 얽힌 배치까지 겹쳐 읽어야 드러납니다.`;
   const questions = ['내 사주에서 반드시 살려야 하는 글자는 무엇일까?', '나에게 맞는 재물·직업·인연의 방향은 무엇일까?', '현재 대운은 내 전장에 어떤 환경을 만드는가?'];
-  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null},result:[basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
+  const dossier = buildFreeDossier({ stem, branch, season, monthRole, dayBranch, dayRole, counts, total, leaders });
+  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null,dossier},result:[basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
 }
 module.exports = { buildFreePreview };
