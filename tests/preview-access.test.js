@@ -70,3 +70,24 @@ test('stored files cannot be read through static or encoded paths', async () => 
     }
   } finally { fs.unlinkSync(file); try { fs.rmdirSync(dataDir); } catch {} }
 });
+
+test('adjacent solar birthdays produce distinct day pillars and base archetypes', async () => {
+  const rows = [];
+  for (let d=15; d<25; d++) {
+    const birth='1990-01-'+d;
+    const r=await analyze('/analyze',{...profile,birth});
+    assert.equal(r.status,200);
+    assert.equal(r.data.pillars.solarDate,birth);
+    rows.push(r.data);
+  }
+  assert.equal(new Set(rows.map(r=>r.pillars.day)).size,10);
+  assert.equal(new Set(rows.map(r=>r.preview.baseType)).size,10);
+});
+test('same day stem in different seasonal environments produces different strategy types', () => {
+  const a=buildFreePreview({pillars:{day:'壬子',month:'壬子',year:'壬寅',hour:'庚子'}});
+  const b=buildFreePreview({pillars:{day:'壬寅',month:'丙午',year:'壬寅',hour:'庚子'}});
+  assert.equal(a.preview.baseType,b.preview.baseType);
+  assert.notEqual(a.preview.type,b.preview.type);
+  assert.notEqual(a.preview.summary,b.preview.summary);
+  assert.notEqual(a.preview.profileKey,b.preview.profileKey);
+});
