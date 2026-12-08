@@ -91,3 +91,25 @@ test('same day stem in different seasonal environments produces different strate
   assert.notEqual(a.preview.summary,b.preview.summary);
   assert.notEqual(a.preview.profileKey,b.preview.profileKey);
 });
+
+test('free dossier personalizes the weapon, battlefield and next question without using unknown hour', () => {
+  const winter = { day: '丙寅', month: '丙子', year: '己巳', hour: '甲午' };
+  const preview = buildFreePreview({ pillars: winter, timeUnknown: true });
+  const summer = buildFreePreview({ pillars: { ...winter, day: '丙午', month: '丙午' }, timeUnknown: true });
+  const otherWeapon = buildFreePreview({ pillars: { ...winter, day: '甲寅' }, timeUnknown: true });
+  const changedHour = buildFreePreview({ pillars: { ...winter, hour: '癸酉' }, timeUnknown: true });
+  const { dossier, counts } = preview.preview;
+
+  assert.equal(dossier.cards.length, 3);
+  assert.match(dossier.cards[0].source, /子/);
+  assert.match(dossier.cards[1].source, /寅/);
+  assert.match(dossier.cards[2].title, new RegExp('화 기운이 6개 중 ' + counts.화 + '개'));
+  assert.equal(dossier.title, summer.preview.dossier.title);
+  assert.notEqual(dossier.cards[0].title, summer.preview.dossier.cards[0].title);
+  assert.notEqual(dossier.cards[1].title, summer.preview.dossier.cards[1].title);
+  assert.notEqual(dossier.mission.title, otherWeapon.preview.dossier.mission.title);
+  assert.notEqual(dossier.next.title, otherWeapon.preview.dossier.next.title);
+  assert.deepEqual(dossier, changedHour.preview.dossier);
+  assert.equal(preview.upgrade.url, '/payment.html?product=premium_report');
+  assert.equal(preview.upgrade.amount, 1000);
+});

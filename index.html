@@ -3711,7 +3711,39 @@
   </style>
   <link rel="stylesheet" href="/assets/conversion.css" />
 <style>
-.recon-board{box-sizing:border-box;background:radial-gradient(ellipse at top right,#293849 0,#151d2b 42%,#101722 100%);color:#eef2fa;border:1px solid #526070;border-radius:20px;padding:clamp(12px,3vw,26px);margin:16px 0;min-width:0;overflow-wrap:anywhere;box-shadow:0 12px 28px #0002}.recon-board h2,.recon-board h3,.recon-board p{color:inherit;margin:8px 0}.recon-board p{line-height:1.7}.recon-kicker,.recon-reading>span{font-size:10px;letter-spacing:.16em;color:#e6bd72;font-weight:800}.recon-hero{text-align:center}.recon-emblem{font-size:48px;margin:14px auto;display:grid;place-items:center;width:92px;height:92px;border:1px solid #e6bd72;border-radius:50%;box-shadow:0 0 25px #e6bd7233}.recon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}.recon-pillar{border:1px solid #435063;background:#202b3b;border-radius:10px;padding:6px 3px;min-width:0;text-align:center}.recon-pillar.recon-self{border:2px solid #e6bd72;background:#302c25}.recon-pillar.recon-season{border-color:#78b9ef}.recon-pillar header{display:grid;gap:3px;min-height:46px}.recon-pillar header small{font-size:10px;color:#c1cbd9}.recon-glyph{display:grid;gap:1px;margin:5px 0;background:#101722;border:1px solid var(--tone);border-radius:7px;color:var(--tone);padding:8px 0}.recon-glyph b{font-size:clamp(23px,6vw,42px);line-height:1.2}.recon-glyph small,.recon-label,.recon-god,.recon-hidden{font-size:10px}.recon-label{color:#b5c1d0;margin-top:6px}.recon-god{color:#e6bd72;min-height:19px}.recon-hidden{display:grid;gap:3px;min-height:55px}.recon-hidden small{font-size:9px;color:#d0d9e6}.recon-note{font-size:11px;color:#bbc8d9!important}.recon-bar{display:grid;grid-template-columns:22px minmax(0,1fr) 95px;gap:8px;align-items:center;margin:10px 0;font-size:12px}.recon-bar>div{height:8px;background:#ffffff19;border-radius:10px;overflow:hidden}.recon-bar i{display:block;height:100%;border-radius:10px}.recon-intel{display:grid;gap:10px}.recon-reading{background:#ffffff09;border:1px solid #ffffff20;border-radius:12px;padding:14px}.recon-reading h3{font-size:17px}.recon-reading p{font-size:14px}@media(max-width:420px){.recon-board{padding:12px}.recon-grid{gap:4px}.recon-pillar{padding:5px 2px}.recon-pillar header small{font-size:9px}.recon-glyph b{font-size:25px}.recon-hidden small{display:block}}
+.recon-board{box-sizing:border-box;background:radial-gradient(ellipse at top right,#293849 0,#151d2b 42%,#101722 100%);color:#eef2fa;border:1px solid #526070;border-radius:20px;padding:clamp(12px,3vw,26px);margin:16px 0;min-width:0;overflow-wrap:anywhere;box-shadow:0 12px 28px #0002}.recon-board h2,.recon-board h3,.recon-board p{color:inherit;margin:8px 0}.recon-board p{line-height:1.7}.recon-kicker,.recon-reading>span{font-size:10px;letter-spacing:.16em;color:#e6bd72;font-weight:800}.recon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}.recon-pillar{border:1px solid #435063;background:#202b3b;border-radius:10px;padding:6px 3px;min-width:0;text-align:center}.recon-pillar.recon-self{border:2px solid #e6bd72;background:#302c25}.recon-pillar.recon-season{border-color:#78b9ef}.recon-pillar header{display:grid;gap:3px;min-height:46px}.recon-pillar header small{font-size:10px;color:#c1cbd9}.recon-glyph{display:grid;gap:1px;margin:5px 0;background:#101722;border:1px solid var(--tone);border-radius:7px;color:var(--tone);padding:8px 0}.recon-glyph b{font-size:clamp(23px,6vw,42px);line-height:1.2}.recon-glyph small,.recon-label,.recon-god,.recon-hidden{font-size:10px}.recon-label{color:#b5c1d0;margin-top:6px}.recon-god{color:#e6bd72;min-height:19px}.recon-hidden{display:grid;gap:3px;min-height:55px}.recon-hidden small{font-size:9px;color:#d0d9e6}.recon-note{font-size:11px;color:#bbc8d9!important}.recon-bar{display:grid;grid-template-columns:22px minmax(0,1fr) 95px;gap:8px;align-items:center;margin:10px 0;font-size:12px}.recon-bar>div{height:8px;background:#ffffff19;border-radius:10px;overflow:hidden}.recon-bar i{display:block;height:100%;border-radius:10px}.recon-intel{display:grid;gap:10px}.recon-reading{background:#ffffff09;border:1px solid #ffffff20;border-radius:12px;padding:14px}.recon-reading h3{font-size:17px}.recon-reading p{font-size:14px}@media(max-width:420px){.recon-board{padding:12px}.recon-grid{gap:4px}.recon-pillar{padding:5px 2px}.recon-pillar header small{font-size:9px}.recon-glyph b{font-size:25px}.recon-hidden small{display:block}}
+.recon-hero { text-align: left; }
+.recon-hero h2 {
+  font-size: clamp(24px, 5vw, 38px);
+  line-height: 1.2;
+  margin: 8px 0 12px;
+}
+.recon-intel {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  margin: 12px 0;
+}
+.recon-mission {
+  border-color: #977a45;
+  background: #231f19;
+}
+.recon-details { margin: 16px 0; }
+.recon-details summary {
+  padding: 12px 16px;
+  border: 1px solid #526070;
+  border-radius: 12px;
+  color: #eeeae0;
+  background: #151d2b;
+  cursor: pointer;
+  font-weight: 700;
+}
+.recon-details summary:focus-visible {
+  outline: 2px solid #e6bd72;
+  outline-offset: 3px;
+}
+.recon-details .recon-board { margin: 8px 0; }
+#result .recon-hero p,
+#result .recon-reading p,
+#result .recon-mission p { color: #d3dbe8; }
 </style></head>
 <body>
   <div class="app" id="top">
@@ -5619,38 +5651,59 @@
     function renderFreeReportSequence(name, data, includePaidPrompt = true) {
       if (data.access_level === "preview") {
         const sample = data.preview || {};
+        const dossier = sample.dossier || {};
         const pillars = data.pillars || {};
-        const day = splitPillar(pillars.day).gan;
-        const month = splitPillar(pillars.month).ji;
+        const cards = Array.isArray(dossier.cards) ? dossier.cards : [];
+        const mission = dossier.mission;
+        const next = dossier.next;
         const colors = {목:"#65c89a",화:"#ff826d",토:"#e6bd72",금:"#d7dce8",수:"#78b9ef"};
-        const bars = Object.entries(sample.counts || {}).map(([el, count]) => {
-          const pct = sample.total ? Math.round(count / sample.total * 1000) / 10 : 0;
-          return `<div class="recon-bar"><strong style="color:${colors[el] || "#fff"}">${escapeHtml(el)}</strong><div><i style="width:${pct}%;background:${colors[el] || "#aaa"}"></i></div><span>${count}개 · ${pct}%</span></div>`;
+        const total = Number(sample.total) || 0;
+        const bars = Object.entries(sample.counts || {}).map(([element, value]) => {
+          const count = Number(value) || 0;
+          const percent = total ? Math.round(count / total * 1000) / 10 : 0;
+          const color = colors[element] || "#aaa";
+          return `<div class="recon-bar">
+            <strong style="color:${color}">${escapeHtml(element)}</strong>
+            <div><i style="width:${percent}%;background:${color}"></i></div>
+            <span>${count}개 · ${percent}%</span>
+          </div>`;
         }).join("");
-        const gods = [["year", "년주"], ["month", "월주"], ["hour", "시주"]]
-          .filter(([key]) => !(key === "hour" && data.timeUnknown))
-          .map(([key, label]) => {
-            const stem = splitPillar(pillars[key]).gan;
-            const god = getTenGod(day, stem);
-            return god ? `${label} 천간 ${stem}(${god}) 확인. ${tenGodCopy[god]}입니다.` : "";
-          })
-          .filter(Boolean);
-        const hidden = (hiddenGan[month] || []).map(stem => {
-          const god = getTenGod(day, stem);
-          return god ? `${stem}(${god})` : stem;
-        }).join(" · ");
-        const card = (n, title, body) => `<article class="recon-reading"><span>INTEL ${n}</span><h3>${title}</h3><p>${escapeHtml(body)}</p></article>`;
-        return `<section class="recon-board recon-hero"><div class="recon-kicker">FREE RECON</div><h2>${escapeHtml(name)}님의 전장 정찰 보고서</h2><div class="recon-emblem">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.type || "전략가")}</h3><p>${escapeHtml([sample.season, sample.image].filter(Boolean).join(" · "))}</p><p>${escapeHtml(sample.summary || "")}</p></section>
-          ${renderReconChart(pillars, data.timeUnknown)}
-          <section class="recon-board"><div class="recon-kicker">ELEMENT DISTRIBUTION</div><h2>오행 배치 · 전장 자원</h2>${bars}<p class="recon-note">지도에 드러난 글자 ${sample.total || 0}개를 세었습니다. 실제 세력은 계절과 뿌리(통근), 지장간까지 함께 읽습니다.</p></section>
-          <section class="recon-board"><div class="recon-kicker">BATTLEFIELD INTELLIGENCE</div><h2>전선에서 들어온 정찰 보고</h2><div class="recon-intel">
-          ${card("01", "전장의 날씨", sample.basis || "월지가 보여주는 계절과 일간의 배치를 함께 살핍니다.")}
-          ${card("02", "보급 현황", sample.battle || "다섯 오행이 서로 밀어주고 견제하는 배치를 살핍니다.")}
-          ${card("03", "전면에 선 역할", gods.length ? gods.join(" ") + " 어느 역할이 앞에 설지는 계절과 원국 전체의 배치에 달려 있습니다." : "현재 확인된 천간으로는 전면의 역할을 읽기 어렵습니다.")}
-          ${card("04", "월지 아래 숨은 자원", hidden ? `월지 ${month} 아래에서 ${hidden} 발견. 겉에서 보이는 천간과 함께 계절 안쪽의 기운도 살펴야 합니다.` : "월지의 좌표가 확인되면 그 아래 숨은 지장간을 살필 수 있습니다.")}
-          ${card("05", "작전일지에 두 줄", "최근 겪은 일 하나를 떠올리십시오. 실제로 써먹은 강점 한 줄, 다음번에 보강할 조건 한 줄. 오늘의 작전일지는 이 두 줄이면 됩니다.")}
-          </div></section>
-          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 심층 전략</p><h2 class="section-title">원국을 넘어 실제 선택의 방향으로</h2>${(sample.questions || []).map(q => `<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
+        const scan = cards.filter(card => card?.title && card?.body).map(card => `
+          <article class="recon-reading">
+            ${card.label ? `<span>${escapeHtml(card.label)}</span>` : ""}
+            <h3>${escapeHtml(card.title)}</h3>
+            <p>${escapeHtml(card.body)}</p>
+          </article>`).join("");
+
+        return `
+          <section class="recon-board recon-hero">
+            <div class="recon-kicker">${escapeHtml(name)}님의 무료 사주</div>
+            <h2>${escapeHtml(dossier.title || sample.type || "전장 정찰 보고서")}</h2>
+            <p>${escapeHtml(dossier.hook || sample.summary || "원국 전장 지도에서 내 사주의 배치를 확인해 보세요.")}</p>
+          </section>
+          ${scan ? `<div class="recon-intel">${scan}</div>` : ""}
+          ${mission?.title && mission.body ? `
+            <section class="recon-board recon-mission">
+              <div class="recon-kicker">오늘의 첫 작전</div>
+              <h2>${escapeHtml(mission.title)}</h2>
+              <p>${escapeHtml(mission.body)}</p>
+            </section>` : ""}
+          <details class="recon-details">
+            <summary>원국 전장 지도와 오행 배치 보기</summary>
+            ${renderReconChart(pillars, data.timeUnknown)}
+            ${bars ? `
+              <section class="recon-board">
+                <h2>오행 배치 · 전장 자원</h2>
+                ${bars}
+                <p class="recon-note">겉에 드러난 글자 ${total}개를 세었습니다. 실제 세력은 계절과 뿌리(통근), 지장간까지 함께 읽습니다.</p>
+              </section>` : ""}
+          </details>
+          ${includePaidPrompt ? `
+            <section class="box upgrade-callout">
+              <h2 class="section-title">${escapeHtml(next?.title || "원국 리포트에서 이어보기")}</h2>
+              <p>${escapeHtml(next?.body || "강점이 발휘되는 조건과 실생활에 쓰는 방법을 살펴봅니다.")}</p>
+              <a class="button" href="/payment.html?product=premium_report">1,000원 원국 리포트 결제 안내</a>
+            </section>` : ""}`;
       }
       const primaryWeapon = getPrimaryWeapon(data.pillars);
       const personalizedReport = cleanText(data.result);
@@ -6314,7 +6367,7 @@
         return;
       }
 
-      const analysisPayload = {
+      const profile = {
         name,
         calendarType,
         birth: `${year}-${pad(month)}-${pad(day)}`,
@@ -6323,6 +6376,9 @@
         birthCountry,
         birthRegion,
         gender,
+      };
+      const analysisPayload = {
+        ...profile,
         paidReport: Boolean(forcePaid && canViewPaidReport()),
         developerMode: Boolean(hasDeveloperAccess())
       };
@@ -6379,6 +6435,9 @@
         }
 
         if (data.access_level === "preview") {
+          try {
+            localStorage.setItem("sajuwar_report_profile", JSON.stringify(profile));
+          } catch {}
           lastPremiumContext = null;
           lastFullResult = "";
           result.innerHTML = renderFreeReportSequence(name, data, true);
