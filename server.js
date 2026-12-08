@@ -991,7 +991,7 @@ async function handleAnalyze(req, res) {
     const developerPreview = isDeveloperPreviewRequest(req);
     if (!paidReport && !developerPreview) {
       res.set("Cache-Control", "no-store");
-      return res.json(require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar }));
+      return res.json(require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list }));
     }
     const hiddenSummary = makeHiddenItemSummary(pillars);
     const freeAnalysisEvidence = buildFreeAnalysisEvidence(pillars, sewoon, timeUnknown);
