@@ -955,6 +955,7 @@ async function handleAnalyze(req, res) {
         orderStore.ensureReportProfileAccess({
           user_id: user.id,
           product_id: paidProductId,
+          order_id: req.body?.order_id,
           correctBirthInfo: req.body?.correctBirthInfo === true,
           profile: { name, birth, time, gender, calendarType: safeCalendar, timeUnknown, birthCountry, birthRegion },
         });
@@ -1807,7 +1808,8 @@ app.get("/api/purchases/check", (req, res) => {
   const user = getAuthUser(req);
   res.json({
     product_id: productId,
-    active: Boolean(user && orderStore.hasPurchase({ user_id: user.id, product_id: productId })),
+    active: Boolean(user && orderStore.hasPurchase({ user_id: user.id, product_id: productId }) && (!req.query.order_id || orderStore.getPurchase({user_id:user.id,product_id:productId,order_id:req.query.order_id}))),
+    profile: user ? orderStore.getPurchase({user_id:user.id,product_id:productId,order_id:req.query.order_id})?.report_profile || null : null,
   });
 });
 
@@ -1827,7 +1829,7 @@ app.get("/api/my/report", (req, res) => {
   if (!orderStore.hasPurchase({ user_id: user.id, product_id: productId })) {
     return sendPurchaseRequired(res);
   }
-  const cached = orderStore.getReportCache({ user_id: user.id, product_id: productId });
+  const cached = orderStore.getReportCache({ user_id: user.id, product_id: productId, order_id: req.query.order_id });
   if (!cached || cached.response?.calculator_version !== "manseryeok-2.0.0" || (productId === "premium_report" && cached.response?.analysis_revision !== "shared-guidance-entry-1") || (productId === "master_intelligence_report" && (cached.response?.report_version !== "master-battlebook-v4" || cached.response?.analysis_revision !== "deep-opening-2"))) {
     return res.status(404).json({
       error: cached ? "정확도 개선 후 다시 생성이 필요한 리포트입니다." : "아직 생성된 리포트가 없습니다.",
@@ -2226,12 +2228,12 @@ function persistMasterCheckpoint(cp){
   fs.renameSync(tmp,cp.file);
 }
 
-function masterJobKey(user){return String(user.id);}
+function masterJobKey(user,orderId){return String(user.id)+':'+String(orderId||'legacy');}
 app.get("/api/master-job",(req,res)=>{
   res.set("Cache-Control","no-store");
   const user=requireLogin(req,res);if(!user)return;
   if(!orderStore.hasPurchase({user_id:user.id,product_id:"master_intelligence_report"}))return res.status(403).json({error:"마스터북 구매권한이 필요합니다."});
-  const job=masterJobs.get(masterJobKey(user));
+  const job=masterJobs.get(masterJobKey(user,req.query.order_id));
   if(!job)return res.json({state:"idle"});
   return res.json({state:job.state,completed:job.completed,total:31,error:job.error||null});
 });
@@ -2240,7 +2242,7 @@ app.post("/api/master-job",(req,res)=>{
   const user=requireLogin(req,res);if(!user)return;
   const product_id="master_intelligence_report";
   if(!orderStore.hasPurchase({user_id:user.id,product_id}))return res.status(403).json({error:"마스터북 구매권한이 필요합니다."});
-  const key=masterJobKey(user),old=masterJobs.get(key);
+  const key=masterJobKey(user,req.body.order_id),old=masterJobs.get(key);
   if(old?.state==="running")return res.status(202).json({state:"running",completed:old.completed,total:31});
   if([...masterJobs.values()].filter(j=>j.state==="running").length>=2)return res.status(429).json({error:"현재 다른 마스터북을 분석하고 있습니다. 기존 구매권한으로 다시 시도해주세요."});
   const job={state:"running",completed:0,total:31,error:null,checkpoint:loadMasterCheckpoint(key,req.body||{})};
