@@ -113,6 +113,18 @@ function createOrderStore(baseDir) {
     return error;
   }
 
+  const multiReport = id => ["premium_report","premium_ai_report","master_intelligence_report"].includes(id);
+  function findDuplicateOrder({user_id, product_id, profile}) {
+    const key = profile ? reportProfileKey(profile) : "";
+    const purchases = listPurchases();
+    return listOrders().find(o => {
+      if(o.user_id !== user_id || o.product_id !== product_id || o.status === ORDER_STATUS.CANCELED) return false;
+      if(!multiReport(product_id)) return true;
+      const existing = purchases.find(p => p.order_id === o.id);
+      const assigned = existing?.report_profile || o.report_profile;
+      return assigned ? (!key || reportProfileKey(assigned) === key) : true;
+    }) || null;
+  }
   function createBankTransferOrder(payload = {}) {
     const product = PRODUCTS[payload.product_id];
     if (!product) throw makeError("Invalid product id", 400);
@@ -125,18 +137,14 @@ function createOrderStore(baseDir) {
     const amount = Number(payload.amount || product.amount);
     if (amount !== product.amount) throw makeError("Invalid product amount", 400);
 
-    const duplicate = readJson(ordersPath).find((order) => {
-      return (
-        order.user_id === user.user_id &&
-        order.product_id === product.id &&
-        order.status !== ORDER_STATUS.CANCELED
-      );
-    });
+    const profile = multiReport(product.id) ? normalizeReportProfile(payload.report_profile || {}) : null;
+    if (profile && (!profile.name || !/^\d{4}-\d{2}-\d{2}$/.test(profile.birth) || !/^\d{2}:\d{2}$/.test(profile.time) || !["male","female"].includes(profile.gender) || !["solar","lunar"].includes(profile.calendarType))) throw makeError("분석 대상의 출생정보를 입력해주세요.",400);
+    const duplicate = findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile});
     if (duplicate) {
       throw makeError(
         duplicate.status === ORDER_STATUS.CONFIRMED
-          ? "Product already purchased"
-          : "Order already waiting for deposit",
+          ? "이미 구매한 분석 대상입니다. 내 작전실에서 기존 리포트를 열어주세요."
+          : "기존 입금 대기 주문이 있습니다. 내 작전실에서 확인해주세요.",
         409,
         { order: duplicate }
       );
@@ -157,6 +165,7 @@ function createOrderStore(baseDir) {
       terms_accepted_at: payload.terms_accepted ? new Date().toISOString() : null,
       depositor_name: String(payload.depositor_name || user.name).trim(),
       application: String(payload.application || "").trim(),
+      ...(profile ? {report_profile:profile} : {}),
       status: ORDER_STATUS.WAITING,
       ordered_at: new Date().toISOString(),
       deposit_marked_at: null,
@@ -209,7 +218,7 @@ function createOrderStore(baseDir) {
 
     const purchases = readJson(purchasesPath);
     const existingIndex = purchases.findIndex(
-      (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id
+      (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id && (multiReport(order.product_id) ? purchase.order_id === order.id : true)
     );
     const purchase = {
       ...(existingIndex >= 0 ? purchases[existingIndex] : {}),
@@ -220,6 +229,7 @@ function createOrderStore(baseDir) {
       product_type: order.product_type,
       order_id: existingIndex >= 0 ? purchases[existingIndex].order_id : order.id,
       activated_at: existingIndex >= 0 ? purchases[existingIndex].activated_at : activatedAt,
+      ...(existingIndex < 0 && order.report_profile ? {report_profile:order.report_profile,report_profile_key:reportProfileKey(order.report_profile)} : {}),
     };
 
     if (existingIndex >= 0) purchases[existingIndex] = purchase;
@@ -290,17 +300,18 @@ function createOrderStore(baseDir) {
     ].join("|");
   }
 
-  function getPurchase({ user_id, product_id }) {
+  function getPurchase({ user_id, product_id, order_id, profile }) {
     return listPurchases().find(
-      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id
+      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id && (!order_id || purchase.order_id === order_id) && (!profile || !purchase.report_profile || reportProfileKey(purchase.report_profile) === reportProfileKey(profile))
     ) || null;
   }
 
-  function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile, correctBirthInfo = false }) {
+  function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile, order_id, correctBirthInfo = false }) {
     const purchases = listPurchases();
-    const index = purchases.findIndex(
-      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id
-    );
+    const eligible = p => p.user_id === user_id && p.product_id === product_id && (!order_id || p.order_id === order_id);
+    let index = purchases.findIndex(p => eligible(p) && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
+    if(index < 0) index = purchases.findIndex(p => eligible(p) && !p.report_profile);
+    if(index < 0 && order_id) index = purchases.findIndex(eligible);
     if (index === -1) throw makeError("Purchase required", 403);
 
     const normalized = normalizeReportProfile(profile);
@@ -308,15 +319,14 @@ function createOrderStore(baseDir) {
     const currentProfile = purchases[index].report_profile || null;
     const currentKey = currentProfile ? reportProfileKey(currentProfile) : "";
 
-    const cacheExpiresAt = Date.parse(purchases[index].report_expires_at || "");
-    const hasActiveCache = purchases[index].report_cache && cacheExpiresAt > Date.now();
+    if (purchases.some((p,i) => i !== index && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
 
     if (currentProfile && currentKey !== nextKey && correctBirthInfo && product_id === "master_intelligence_report" && !purchases[index].birth_info_corrected_at && normalized.name === normalizeReportProfile(currentProfile).name && normalized.gender === normalizeReportProfile(currentProfile).gender) {
       purchases[index] = {...purchases[index], report_profile: normalized, report_profile_key: nextKey, birth_info_corrected_at: new Date().toISOString(), report_cache: null, report_expires_at: null};
       writePurchases(purchases);
       return purchases[index];
     }
-    if (currentProfile && currentKey !== nextKey && hasActiveCache) {
+    if (currentProfile && currentKey !== nextKey) {
       throw makeError("This purchase is already assigned to another birth profile", 403, {
         report_profile: currentProfile,
       });
@@ -335,8 +345,8 @@ function createOrderStore(baseDir) {
     return purchases[index];
   }
 
-  function getReportCache({ user_id, product_id = "premium_report" }) {
-    const purchase = getPurchase({ user_id, product_id });
+  function getReportCache({ user_id, product_id = "premium_report", order_id, profile }) {
+    const purchase = getPurchase({ user_id, product_id, order_id, profile });
     if (!purchase || !purchase.report_cache) return null;
     const expiresAt = Date.parse(purchase.report_expires_at || "");
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return null;
@@ -356,9 +366,7 @@ function createOrderStore(baseDir) {
     ttl_ms = 24 * 60 * 60 * 1000,
   }) {
     const purchases = listPurchases();
-    const index = purchases.findIndex(
-      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id
-    );
+    const index = purchases.findIndex(p => p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
     if (index === -1) throw makeError("Purchase required", 403);
     const now = new Date();
     purchases[index] = {
@@ -370,7 +378,7 @@ function createOrderStore(baseDir) {
       report_expires_at: new Date(now.getTime() + ttl_ms).toISOString(),
     };
     writePurchases(purchases);
-    return getReportCache({ user_id, product_id });
+    return getReportCache({ user_id, product_id, profile });
   }
 
   function cancelOrder(orderId) {
@@ -424,6 +432,7 @@ function createOrderStore(baseDir) {
     cancelOrder,
     createBankTransferOrder,
     findOrder,
+    findDuplicateOrder,
     findUserOrders,
     getReportCache,
     getPurchase,

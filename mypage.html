@@ -103,7 +103,7 @@
     function accessUrl(order) {
       if (order.product_id === "compatibility_report") return "/index.html#compatibility-paid";
       if (order.product_type === "lecture") return `/lecture.html?token=${encodeURIComponent(authToken)}`;
-      return `/report-view.html?product=${encodeURIComponent(order.product_id)}&token=${encodeURIComponent(authToken)}`;
+      return `/report-view.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}`;
     }
     function accessLabel(order) { return order.product_type === "lecture" ? "강의보기" : order.product_id === "master_intelligence_report" ? "9,900원 마스터북 열기" : order.product_id === "premium_report" ? "1,000원 사주 열기" : "리포트 보기"; }
     async function loadOrders() {
@@ -148,7 +148,7 @@
       document.getElementById("empty").style.display = orders.length ? "none" : "block";
       document.getElementById("ordersBody").innerHTML = orders.map((order) => `
         <tr>
-          <td>${escapeHtml(order.product_name)}</td>
+          <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}</td>
           <td>${escapeHtml(order.id)}</td>
           <td>${paymentMethodLabel(order.payment_method)}</td>
           <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>

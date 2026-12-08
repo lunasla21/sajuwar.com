@@ -15,8 +15,13 @@
   const money = amount => amount.toLocaleString('ko-KR') + '원';
   const returnPath = () => '/payment.html?product=' + encodeURIComponent($('productId').value);
   function saveDraft() { sessionStorage.setItem('sajuwar_checkout_draft', JSON.stringify({ email: $('buyerEmail').value, phone: $('buyerPhone').value, application: $('application').value })); }
+  const isBirthReport = () => ['premium_report','premium_ai_report','master_intelligence_report'].includes(selected()?.id);
+  function reportProfile(){return {name:$('reportName').value.trim(),birth:$('reportBirth').value,time:$('reportUnknown').checked?'12:00':$('reportTime').value,calendarType:$('reportCalendar').value,gender:$('reportGender').value,timeUnknown:$('reportUnknown').checked,birthCountry:$('reportCountry').value.trim()||'KR',birthRegion:$('reportRegion').value.trim()||'서울'};}
+  function syncProfileFields(){const active=isBirthReport();$('reportProfileFields').hidden=!active;for(const id of ['reportName','reportBirth','reportTime']){$(id).required=active&&(id!=='reportTime'||!$('reportUnknown').checked);$(id).disabled=!active||(id==='reportTime'&&$('reportUnknown').checked);}}
+  $('reportUnknown').addEventListener('change',syncProfileFields);
+  try{const p=JSON.parse(localStorage.getItem('sajuwar_report_profile')||'{}');for(const [id,key] of Object.entries({reportName:'name',reportBirth:'birth',reportTime:'time',reportCalendar:'calendarType',reportGender:'gender',reportCountry:'birthCountry',reportRegion:'birthRegion'})){if(p[key])$(id).value=p[key];}$('reportUnknown').checked=p.timeUnknown===true;}catch{}
   function render() {
-    const p = selected(); if (!p) return;
+    const p = selected(); if (!p) return; syncProfileFields();
     $('selectedProductName').textContent = p.name;
     $('amount').textContent = money(p.amount);
     $('description').replaceChildren(...(descriptions[p.id] || []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
@@ -38,7 +43,7 @@
     if (!r.ok) { const error = new Error(data.error || '요청을 처리하지 못했습니다.'); error.order = data.order; throw error; }
     return data;
   }
-  function payload() { return { product_id: selected().id, email: $('buyerEmail').value.trim(), phone: $('buyerPhone').value.trim(), application: $('application').value.trim(), terms_accepted: $('consent').checked }; }
+  function payload() { return { product_id: selected().id, email: $('buyerEmail').value.trim(), phone: $('buyerPhone').value.trim(), application: $('application').value.trim(), terms_accepted: $('consent').checked, ...(isBirthReport()?{report_profile:reportProfile()}: {}) }; }
   function showDeposit() {
     $('checkout').hidden = true; $('depositPanel').hidden = false;
     const rows = [['주문번호', order.id], ['상품명', order.product_name], ['입금금액', money(order.amount)], ['은행', bank.bankName], ['계좌번호', bank.accountNumber], ['예금주', bank.accountHolder]];
@@ -56,7 +61,7 @@
     e.preventDefault(); if (!valid() || !config.enabled) return;
     $('cardButton').disabled = true; message.textContent = '결제창을 준비하고 있습니다…';
     try {
-      saveDraft(); await loadSDK();
+      saveDraft(); if(isBirthReport())localStorage.setItem('sajuwar_report_profile',JSON.stringify(reportProfile())); await loadSDK();
       const data = await jsonRequest('/api/payments/orders', payload());
       const payment = window.TossPayments(config.clientKey).payment({ customerKey: data.customerKey });
       await payment.requestPayment({ method: 'CARD', amount: data.amount, orderId: data.orderId, orderName: data.orderName, customerName: data.customerName, customerEmail: data.customerEmail, successUrl: data.successUrl, failUrl: data.failUrl, card: { flowMode: 'DEFAULT' } });
@@ -66,9 +71,9 @@
   $('bankButton').addEventListener('click', async () => {
     if (!valid() || !config.bankEnabled) return;
     $('bankButton').disabled = true; message.textContent = '';
-    try { const data = await jsonRequest('/api/orders/bank-transfer', payload()); order = data.order; bank = data.bankAccount; showDeposit(); }
+    try { if(isBirthReport())localStorage.setItem('sajuwar_report_profile',JSON.stringify(reportProfile())); const data = await jsonRequest('/api/orders/bank-transfer', payload()); order = data.order; bank = data.bankAccount; showDeposit(); }
     catch (error) {
-      if (error.order?.payment_method === 'bank_transfer' && error.order.status !== '확인완료') { order = error.order; showDeposit(); }
+      if (error.order?.payment_method === 'bank_transfer' && error.order.status === '입금대기') { order = error.order; showDeposit(); }
       else message.textContent = error.message;
     } finally { $('bankButton').disabled = false; }
   });

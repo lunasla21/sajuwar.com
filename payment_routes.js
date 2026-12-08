@@ -20,14 +20,14 @@ function registerPaymentRoutes(app, { orderStore, requireLogin, env = process.en
       const contact = { email: String(user.email || req.body.email || '').trim(), phone: String(user.phone || req.body.phone || '').trim() };
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || !/^[\d+() -]{8,20}$/.test(contact.phone)) return res.status(400).json({ error: '이메일과 연락처를 확인해주세요.' });
       // Resume the same unpaid order on retries; never create duplicate paid rights.
-      const existing = orderStore.findUserOrders({ user_id: user.id }).find(o => o.product_id === req.body.product_id && o.status !== orderStore.ORDER_STATUS.CANCELED);
+      const existing = orderStore.findDuplicateOrder({user_id:user.id,product_id:req.body.product_id,profile:req.body.report_profile});
       let order;
       if (existing) {
-        if (existing.status === orderStore.ORDER_STATUS.CONFIRMED) return res.status(409).json({ error: '이미 구매한 리포트입니다. 내 작전실에서 확인해주세요.' });
+        if (existing.status === orderStore.ORDER_STATUS.CONFIRMED) return res.status(409).json({ error: '이미 구매한 분석 대상이거나 아직 사용하지 않은 구매권한이 있습니다. 내 작전실에서 확인해주세요.' });
         if (existing.payment_method !== 'toss' || existing.payment_mode !== (testMode ? 'test' : 'live')) return res.status(409).json({ error: '기존 주문이 있습니다. 내 작전실에서 확인해주세요.' });
         order = existing;
       } else {
-        order = orderStore.createBankTransferOrder({ product_id: req.body.product_id, application: req.body.application, terms_accepted: true, payment_method: 'toss', payment_mode: testMode ? 'test' : 'live', user_id: user.id, name: user.name, ...contact });
+        order = orderStore.createBankTransferOrder({ product_id: req.body.product_id, report_profile:req.body.report_profile, application: req.body.application, terms_accepted: true, payment_method: 'toss', payment_mode: testMode ? 'test' : 'live', user_id: user.id, name: user.name, ...contact });
       }
       res.json({ orderId: order.id, orderName: order.product_name, amount: { currency: 'KRW', value: order.amount }, customerKey: user.id, customerName: user.name, customerEmail: contact.email,
         successUrl: origin + '/payment-result.html', failUrl: origin + '/payment-result.html?failed=1', testMode });
@@ -47,7 +47,7 @@ function registerPaymentRoutes(app, { orderStore, requireLogin, env = process.en
     const paymentKeyHash = crypto.createHash('sha256').update(paymentKey).digest('hex');
     if (order.status === orderStore.ORDER_STATUS.CONFIRMED) {
       if (order.payment_key_hash !== paymentKeyHash) return res.status(409).json({ error: '결제 정보가 일치하지 않습니다.' });
-      return res.json({ ok: true, accessUrl: orderStore.PRODUCTS[order.product_id].accessUrl });
+      return res.json({ ok: true, accessUrl: orderStore.PRODUCTS[order.product_id].accessUrl + (order.report_profile ? '&order_id='+encodeURIComponent(order.id) : '') });
     }
     if (inFlight.has(orderId)) return res.status(409).json({ error: '결제 확인 중입니다. 잠시 후 다시 확인해주세요.' });
     inFlight.add(orderId);
@@ -67,7 +67,7 @@ function registerPaymentRoutes(app, { orderStore, requireLogin, env = process.en
         return res.json({ ok: true, testMode: true });
       }
       orderStore.activatePurchase(verified);
-      res.json({ ok: true, accessUrl: orderStore.PRODUCTS[order.product_id].accessUrl });
+      res.json({ ok: true, accessUrl: orderStore.PRODUCTS[order.product_id].accessUrl + (order.report_profile ? '&order_id='+encodeURIComponent(order.id) : '') });
     } catch { res.status(502).json({ error: '결제 확인이 지연되고 있습니다. 다시 확인 버튼을 눌러주세요.' }); }
     finally { inFlight.delete(orderId); }
   });
