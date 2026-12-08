@@ -3710,7 +3710,9 @@
     .birth-time-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.birth-time-mode{min-height:48px;border:1px solid var(--line);border-radius:8px;color:#aaa;background:#16171b}.birth-time-mode.active{border-color:#fff;color:#111;background:#fff}.ganji-time-note{display:block;margin-top:8px;color:#888;font-size:11px}#mainGanji{min-height:88px;color:#111;background:#fff;text-align:center;text-align-last:center;font-size:18px;font-weight:800}
   </style>
   <link rel="stylesheet" href="/assets/conversion.css" />
-</head>
+<style>
+.recon-board{box-sizing:border-box;background:radial-gradient(ellipse at top right,#293849 0,#151d2b 42%,#101722 100%);color:#eef2fa;border:1px solid #526070;border-radius:20px;padding:clamp(12px,3vw,26px);margin:16px 0;min-width:0;overflow-wrap:anywhere;box-shadow:0 12px 28px #0002}.recon-board h2,.recon-board h3,.recon-board p{color:inherit;margin:8px 0}.recon-board p{line-height:1.7}.recon-kicker,.recon-reading>span{font-size:10px;letter-spacing:.16em;color:#e6bd72;font-weight:800}.recon-hero{text-align:center}.recon-emblem{font-size:48px;margin:14px auto;display:grid;place-items:center;width:92px;height:92px;border:1px solid #e6bd72;border-radius:50%;box-shadow:0 0 25px #e6bd7233}.recon-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:16px 0}.recon-pillar{border:1px solid #435063;background:#202b3b;border-radius:10px;padding:6px 3px;min-width:0;text-align:center}.recon-pillar.recon-self{border:2px solid #e6bd72;background:#302c25}.recon-pillar.recon-season{border-color:#78b9ef}.recon-pillar header{display:grid;gap:3px;min-height:46px}.recon-pillar header small{font-size:10px;color:#c1cbd9}.recon-glyph{display:grid;gap:1px;margin:5px 0;background:#101722;border:1px solid var(--tone);border-radius:7px;color:var(--tone);padding:8px 0}.recon-glyph b{font-size:clamp(23px,6vw,42px);line-height:1.2}.recon-glyph small,.recon-label,.recon-god,.recon-hidden{font-size:10px}.recon-label{color:#b5c1d0;margin-top:6px}.recon-god{color:#e6bd72;min-height:19px}.recon-hidden{display:grid;gap:3px;min-height:55px}.recon-hidden small{font-size:9px;color:#d0d9e6}.recon-note{font-size:11px;color:#bbc8d9!important}.recon-bar{display:grid;grid-template-columns:22px minmax(0,1fr) 95px;gap:8px;align-items:center;margin:10px 0;font-size:12px}.recon-bar>div{height:8px;background:#ffffff19;border-radius:10px;overflow:hidden}.recon-bar i{display:block;height:100%;border-radius:10px}.recon-intel{display:grid;gap:10px}.recon-reading{background:#ffffff09;border:1px solid #ffffff20;border-radius:12px;padding:14px}.recon-reading h3{font-size:17px}.recon-reading p{font-size:14px}@media(max-width:420px){.recon-board{padding:12px}.recon-grid{gap:4px}.recon-pillar{padding:5px 2px}.recon-pillar header small{font-size:9px}.recon-glyph b{font-size:25px}.recon-hidden small{display:block}}
+</style></head>
 <body>
   <div class="app" id="top">
     <header class="topbar">
@@ -5602,17 +5604,44 @@
       `;
     }
 
+
+    function renderReconChart(pillars, unknown = false) {
+      const names = {甲:"갑",乙:"을",丙:"병",丁:"정",戊:"무",己:"기",庚:"경",辛:"신",壬:"임",癸:"계",子:"자",丑:"축",寅:"인",卯:"묘",辰:"진",巳:"사",午:"오",未:"미",申:"신",酉:"유",戌:"술",亥:"해"};
+      const colors = {목:"#65c89a",화:"#ff826d",토:"#e6bd72",금:"#d7dce8",수:"#78b9ef"};
+      const day = splitPillar(pillars.day).gan;
+      const cell = ch => '<div class="recon-glyph" style="--tone:'+(colors[elementMap[ch]]||"#a0a9bc")+'"><b>'+escapeHtml(names[ch]?ch:"—")+'</b><small>'+escapeHtml(names[ch] ? names[ch]+" · "+elementMap[ch] : "미상")+'</small></div>';
+      return '<section class="recon-board"><div class="recon-kicker">SAJU WAR / NATAL COMMAND MAP</div><h2>나의 원국 전장 지도</h2><p>일간은 나의 중심, 월지는 내가 태어난 계절입니다.</p><div class="recon-grid">'+[["시주","hour","미래 · 결과"],["일주","day","나 · 관계"],["월주","month","계절 · 환경"],["년주","year","뿌리 · 배경"]].map(([label,key,role])=>{
+        const known=!(key==="hour"&&unknown)&&/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(pillars[key]||"");
+        const {gan,ji}=splitPillar(known?pillars[key]:"");
+        return '<article class="recon-pillar '+(key==="day"?"recon-self":key==="month"?"recon-season":"")+'"><header><b>'+label+'</b><small>'+role+'</small></header><div class="recon-label">천간</div>'+cell(gan)+'<div class="recon-god">'+escapeHtml(known?(key==="day"?"나의 일간":getTenGod(day,gan)):"미상")+'</div><div class="recon-label">지지</div>'+cell(ji)+'<div class="recon-label">지장간 · 십성</div><div class="recon-hidden">'+(known?(hiddenGan[ji]||[]).map(ch=>'<span style="color:'+(colors[elementMap[ch]]||"#ddd")+'">'+escapeHtml(ch)+' <small>'+escapeHtml(getTenGod(day,ch))+'</small></span>').join(""):"—")+'</div></article>';
+      }).join("")+'</div><p class="recon-note">목 · 화 · 토 · 금 · 수를 색으로 구분했습니다. '+(unknown?"출생시간 미상: 시주는 해석에서 제외합니다.":"지장간과 십성은 원국 글자를 기준으로 표시합니다.")+'</p></section>';
+    }
     function renderFreeReportSequence(name, data, includePaidPrompt = true) {
       if (data.access_level === "preview") {
         const sample = data.preview || {};
-        const cols = [["시주","hour"],["일주","day"],["월주","month"],["년주","year"]];
-        const bars = Object.entries(sample.counts || {}).map(([el,count])=>{
-          const pct = sample.total ? Math.round(count/sample.total*1000)/10 : 0;
-          return `<div style="display:grid;grid-template-columns:32px 1fr 55px;gap:10px;align-items:center;margin:8px 0"><strong>${escapeHtml(el)}</strong><div style="height:9px;background:#7774;border-radius:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:#c6a56c"></div></div><span>${pct}%</span></div>`;
+
+        const pillars=data.pillars||{};
+        const day=splitPillar(pillars.day).gan, month=splitPillar(pillars.month).ji;
+        const colors={목:"#65c89a",화:"#ff826d",토:"#e6bd72",금:"#d7dce8",수:"#78b9ef"};
+        const bars=Object.entries(sample.counts||{}).map(([el,count])=>{
+          const pct=sample.total?Math.round(count/sample.total*1000)/10:0;
+          return `<div class="recon-bar"><strong style="color:${colors[el]||"#fff"}">${escapeHtml(el)}</strong><div><i style="width:${pct}%;background:${colors[el]||"#aaa"}"></i></div><span>${count}개 · ${pct}%</span></div>`;
         }).join("");
-        return `<section class="box weapon-reveal"><p class="eyebrow">FREE PREVIEW · 무료 맛보기</p><h2>${escapeHtml(name)}님의 전쟁터</h2><div class="weapon-reveal-mark">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.season || "")}의 ${escapeHtml(sample.image || "")}</h3><p>${escapeHtml(sample.basis || "")}</p><p>${escapeHtml(sample.battle || "")}</p><p>${escapeHtml(sample.summary || "")}</p></section>
-          <section class="box"><h2 class="section-title">나의 사주 원국</h2><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;text-align:center">${cols.map(([label,key])=>`<div><strong>${label}</strong><p style="font-size:1.3em">${renderGanji(data.pillars?.[key] || "미상")}</p></div>`).join("")}</div><h3>표면 오행 비율</h3>${bars}<p class="small">표면 글자 기준이며 월령과 지장간의 실제 세력은 별도 판단합니다.${data.timeUnknown ? " 출생시간 미상으로 3주 기준입니다." : ""}</p></section>
-          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 잠금 해제</p><h2 class="section-title">아직 발견하지 못한 나의 운명</h2>${(sample.questions||[]).map(q=>`<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
+        const gods=[["year","년간"],["month","월간"],["hour","시간"]].filter(([k])=>!(k==="hour"&&data.timeUnknown)).map(([k,label])=>{const ch=splitPillar(pillars[k]).gan;const god=getTenGod(day,ch);return god?`${label} ${ch}(${god}): ${tenGodCopy[god]||""}`:"";}).filter(Boolean);
+        const hidden=(hiddenGan[month]||[]).map(ch=>`${ch}(${getTenGod(day,ch)})`).join(" · ");
+        const items=Object.entries(sample.counts||{});const max=Math.max(0,...items.map(([,n])=>n));const frequent=items.filter(([,n])=>n===max&&n>0).map(([k])=>k).join("·");const missing=items.filter(([,n])=>n===0).map(([k])=>k).join("·");
+        const card=(n,title,body)=>`<article class="recon-reading"><span>INTEL ${n}</span><h3>${title}</h3><p>${escapeHtml(body)}</p></article>`;
+        return `<section class="recon-board recon-hero"><div class="recon-kicker">FREE RECON / 전장 정찰 보고서</div><h2>${escapeHtml(name)}님의 첫 번째 전장</h2><div class="recon-emblem">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.type||"전략가")}</h3><p>${escapeHtml(sample.season||"")}의 ${escapeHtml(sample.image||"")}</p><p>${escapeHtml(sample.summary||"")}</p></section>
+          ${renderReconChart(pillars,data.timeUnknown)}
+          <section class="recon-board"><div class="recon-kicker">ELEMENT DISTRIBUTION</div><h2>오행 배치 · 전장 자원</h2>${bars}<p class="recon-note">표면 글자 ${sample.total||0}개 기준입니다. 월령·통근·지장간의 실제 세력과는 다릅니다.</p></section>
+          <section class="recon-board"><div class="recon-kicker">BATTLEFIELD INTELLIGENCE</div><h2>나의 전장 5대 정찰 분석</h2><div class="recon-intel">
+          ${card("01","나의 본질과 계절",sample.basis||"원국의 일간과 월지를 함께 살펴봅니다.")}
+          ${card("02","오행의 배치와 균형",(sample.battle||"")+(frequent?" 표면에서 반복되는 기운은 "+frequent+"입니다.":"")+(missing?" "+missing+"의 부재만으로 부족하거나 불리하다고 단정하지 않습니다.":""))}
+          ${card("03","천간에 드러난 역할",gods.length?gods.join(". ")+". 이는 십성의 상징적 역할이며 실제 발현은 원국 전체의 관계에 따라 달라집니다.":"확인 가능한 천간을 기준으로 역할을 살펴봅니다.")}
+          ${card("04","월지 속 숨은 자원",hidden?"월지 "+month+"의 지장간은 "+hidden+"입니다. 겉으로 보이는 글자뿐 아니라 계절 내부에 자리한 기운도 함께 읽어야 합니다.":"월지 정보를 확인해주세요.")}
+          ${card("05","오늘의 전략 실천",(sample.summary||"")+" 자신의 경험과 대조해 실제로 잘 발휘된 능력 한 가지와 더 보완할 조건 한 가지를 기록해보세요.")}
+          </div></section>
+          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 심층 전략</p><h2 class="section-title">원국을 넘어 실제 선택의 방향으로</h2>${(sample.questions||[]).map(q=>`<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
 
       }
       const primaryWeapon = getPrimaryWeapon(data.pillars);
@@ -6568,12 +6597,10 @@
 
         const pillars = data.pillars;
         result.innerHTML = `
-          <h3>${name}님의 실제 만세력</h3>
+          <h3>${escapeHtml(name)}님의 실제 만세력</h3>
           <p class="small">입력 기준: ${calendarType === "lunar" ? "음력" : "양력"} / 양력 변환일: ${pillars.solarDate}</p>
-          <table class="manse" style="margin-top:12px">
-            <tr><th class="label">연</th><th>월</th><th>일</th><th>시</th></tr>
-            <tr><td class="ji">${renderGanji(pillars.year)}</td><td class="ji">${renderGanji(pillars.month)}</td><td class="ji">${renderGanji(pillars.day)}</td><td class="ji">${renderGanji(pillars.hour)}</td></tr>
-          </table>
+          ${renderReconChart(pillars)}
+
           <ul class="fortune-list">
             <li>지장간 힌트는 아래 무료 원국 리포트에서 같은 원국 기준으로 이어서 확인할 수 있습니다.</li>
             <li>대운과 세운까지 보려면 원국 리포트에서 같은 정보를 입력해 주세요.</li>
