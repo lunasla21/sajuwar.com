@@ -23,7 +23,7 @@ function registerPaymentRoutes(app, { orderStore, requireLogin, env = process.en
       const existing = orderStore.findDuplicateOrder({user_id:user.id,product_id:req.body.product_id,profile:req.body.report_profile});
       let order;
       if (existing) {
-        if (existing.status === orderStore.ORDER_STATUS.CONFIRMED) return res.status(409).json({ error: '이미 구매한 리포트입니다. 내 작전실에서 확인해주세요.' });
+        if (existing.status === orderStore.ORDER_STATUS.CONFIRMED) return res.status(409).json({ error: '이미 구매한 분석 대상이거나 아직 사용하지 않은 구매권한이 있습니다. 내 작전실에서 확인해주세요.' });
         if (existing.payment_method !== 'toss' || existing.payment_mode !== (testMode ? 'test' : 'live')) return res.status(409).json({ error: '기존 주문이 있습니다. 내 작전실에서 확인해주세요.' });
         order = existing;
       } else {
