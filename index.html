@@ -5672,7 +5672,7 @@
           <article class="recon-reading">
             ${card.label ? `<span>${escapeHtml(card.label)}</span>` : ""}
             <h3>${escapeHtml(card.title)}</h3>
-            <p>${escapeHtml(card.body)}</p>
+            <p style="line-height:1.85;word-break:keep-all">${escapeHtml(card.body)}</p>${card.source ? `<p class="recon-note">분석 근거 · ${escapeHtml(card.source)}</p>` : ""}
           </article>`).join("");
 
         return `
@@ -5681,6 +5681,7 @@
             <h2>${escapeHtml(dossier.title || sample.type || "전장 정찰 보고서")}</h2>
             <p>${escapeHtml(dossier.hook || sample.summary || "원국 전장 지도에서 내 사주의 배치를 확인해 보세요.")}</p>
           </section>
+          ${renderReconChart(pillars, data.timeUnknown)}
           ${scan ? `<div class="recon-intel">${scan}</div>` : ""}
           ${mission?.title && mission.body ? `
             <section class="recon-board recon-mission">
@@ -5689,8 +5690,7 @@
               <p>${escapeHtml(mission.body)}</p>
             </section>` : ""}
           <details class="recon-details">
-            <summary>원국 전장 지도와 오행 배치 보기</summary>
-            ${renderReconChart(pillars, data.timeUnknown)}
+            <summary>오행별 전장 자원 분포 확인</summary>
             ${bars ? `
               <section class="recon-board">
                 <h2>오행 배치 · 전장 자원</h2>
@@ -5702,7 +5702,7 @@
             <section class="box upgrade-callout">
               <h2 class="section-title">${escapeHtml(next?.title || "원국 리포트에서 이어보기")}</h2>
               <p>${escapeHtml(next?.body || "강점이 발휘되는 조건과 실생활에 쓰는 방법을 살펴봅니다.")}</p>
-              <a class="button" href="/payment.html?product=premium_report">1,000원 원국 리포트 결제 안내</a>
+              <a class="button" href="/payment.html?product=premium_report">1,000원으로 내 무기의 발동 조건 확인하기 →</a>
             </section>` : ""}`;
       }
       const primaryWeapon = getPrimaryWeapon(data.pillars);
