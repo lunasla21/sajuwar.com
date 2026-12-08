@@ -449,7 +449,7 @@
         </div>
         <p class="eyebrow">FREE RECONNAISSANCE · 01</p>
         <h2>정찰 좌표를<br>입력하세요.</h2>
-        <p class="recon-lead">입력한 생년월일시로 원국과 계절, 오행 비율을 무료로 확인합니다.</p>
+        <p class="recon-lead">원국과 계절, 숨은 무기, 재물·직업·관계, 2027년의 변화까지 무료로 정찰합니다.</p>
         <div class="profile-picker" data-birth-profile-picker></div>
         <div class="recon-field"><label for="reconName">이름</label><input class="recon-input" id="reconName" placeholder="이름" autocomplete="name"></div>
         <div class="recon-field"><label>생년월일</label><div class="recon-grid"><select class="recon-input" id="reconYear"></select><select class="recon-input" id="reconMonth"></select><select class="recon-input" id="reconDay"></select></div></div>
@@ -457,7 +457,7 @@
         <div class="recon-field"><label>출생 국가 / 지역</label><div class="recon-grid two"><select class="recon-input" id="reconCountry"></select><select class="recon-input" id="reconRegion"></select></div></div>
         <div class="recon-options"><button class="recon-option selected" data-recon-group="calendar" data-value="solar" type="button">양력</button><button class="recon-option" data-recon-group="calendar" data-value="lunar" type="button">음력</button></div>
         <div class="recon-options"><button class="recon-option" data-recon-group="gender" data-value="female" type="button">여성</button><button class="recon-option" data-recon-group="gender" data-value="male" type="button">남성</button></div>
-        <button class="recon-submit" id="reconStart" type="button">내 전투 유형 확인하기 →</button>
+        <button class="recon-submit" id="reconStart" type="button">나의 사주 전장 분석하기 →</button>
       </div>
       <div class="recon-step" data-recon="scan">
         <div class="scan-stage"><div><div class="scan-ring"><div class="scan-sweep"></div><span class="scan-percent" id="scanPercent">0%</span></div><div class="scan-status" id="scanStatus">천간 · 지지 좌표 연결 중</div></div></div>
@@ -469,20 +469,8 @@
           <h2 id="reportTitle" tabindex="-1">내 무기 정찰 결과</h2>
           <p class="dossier-hook" id="dossierHook"></p>
         </section>
-        <ul class="dossier-signals" id="dossierSignals" aria-label="정찰 정보" role="list"></ul>
-        <section class="dossier-mission" aria-labelledby="dossierMissionTitle">
-          <p class="dossier-label">오늘의 작전</p>
-          <h3 id="dossierMissionTitle"></h3>
-          <p id="dossierMissionBody"></p>
-        </section>
-        <section class="dossier-upgrade" aria-labelledby="dossierNextTitle">
-          <p class="dossier-price"><span>심층 원국 리포트</span><strong>1,000원</strong></p>
-          <h3 id="dossierNextTitle"></h3>
-          <p id="dossierNextBody"></p>
-          <a href="/payment.html?product=premium_report">1,000원 원국 리포트 보기 <span aria-hidden="true">→</span></a>
-        </section>
-        <details class="dossier-chart" id="dossierChart">
-          <summary>내 원국 지도와 해석 근거</summary>
+        <details class="dossier-chart" id="dossierChart" open>
+          <summary>나의 원국 전장 지도 · 만세력</summary>
           <div class="dossier-chart-body">
             <p id="previewType"></p>
             <p id="reconInputProof"></p>
@@ -495,6 +483,19 @@
             </div>
           </div>
         </details>
+        <ul class="dossier-signals" id="dossierSignals" aria-label="정찰 정보" role="list"></ul>
+        <section class="dossier-mission" aria-labelledby="dossierMissionTitle">
+          <p class="dossier-label">오늘의 작전</p>
+          <h3 id="dossierMissionTitle"></h3>
+          <p id="dossierMissionBody"></p>
+        </section>
+        <section class="dossier-upgrade" aria-labelledby="dossierNextTitle">
+          <p class="dossier-price"><span>심층 원국 리포트</span><strong>1,000원</strong></p>
+          <h3 id="dossierNextTitle"></h3>
+          <p id="dossierNextBody"></p>
+          <a href="/payment.html?product=premium_report">1,000원으로 내 무기의 발동 조건 확인하기 <span aria-hidden="true">→</span></a>
+        </section>
+
         <div class="dossier-actions">
           <button id="reconAgain" type="button">다른 사주 보기</button>
           <a href="/birth-profiles.html?draft=1">이 사주 저장하기</a>
@@ -652,7 +653,7 @@
         { label:"오행", title:frequent ? `표면에서 자주 보이는 ${frequent}` : "표면 오행", body:preview.total ? `겉에 드러난 글자 ${preview.total}개를 지도에 표시했습니다.` : "" }
       ];
       const hasDossier = Array.isArray(dossier.cards) && dossier.cards.length > 0;
-      const cards = hasDossier ? dossier.cards.slice(0, 3) : fallbackCards;
+      const cards = hasDossier ? dossier.cards : fallbackCards;
       byId("dossierSignals").replaceChildren(...cards.map(({ label, title, body, source }) => {
         const item = make("li");
         const meta = make("div");
@@ -668,7 +669,7 @@
       byId("dossierNextTitle").textContent = dossier.next?.title || "내 무기는 언제 힘을 낼까요?";
       byId("dossierNextBody").textContent = dossier.next?.body || "태어난 계절과 글자들의 관계를 바탕으로 무기의 활용 조건을 살펴봅니다.";
 
-      byId("dossierChart").open = false;
+      byId("dossierChart").open = true;
       byId("previewType").textContent = preview.type || "";
       const calendar = payload.calendarType === "lunar" ? "음력" : "양력";
       const inputTime = payload.timeUnknown ? "시간 미상" : payload.time;
