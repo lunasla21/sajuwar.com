@@ -994,15 +994,15 @@ async function handleAnalyze(req, res) {
       const preview = require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list });
       // Public preview: bounded AI interpretation, with deterministic chart and evidence.
       // Keep private rules server-side and never return raw instructions.
-      if (client && preview.preview?.dossier && req.body?.quickPreview !== true) {
+      if (client && preview.preview?.dossier) {
         try {
           const evidence = buildFreeAnalysisEvidence(pillars, sewoon, timeUnknown);
           const base = preview.preview.dossier;
           const completion = await client.chat.completions.create({
             model: "gpt-4.1-mini",
             response_format: {type:"json_object"},
-            max_tokens: 3800,
-            temperature: 0.55,
+            max_tokens: 5600,
+            temperature: 0.45,
             messages: [
               {role:"system",content:[
                 "당신은 사주전쟁관의 전문 명리 상담가다. 무료 리포트도 유료 상담 수준의 구체적이고 자연스러운 해석을 제공한다. 전통 명리학의 해석이며 미래의 사실을 확정하지 않는다.",
@@ -1013,17 +1013,20 @@ async function handleAnalyze(req, res) {
                 String(process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE || "").slice(0,16000),
                 getReconstructedReadingGuidance()?.slice(0,12000),
                 getPrivateRulesGuidance()?.slice(0,12000),
-                "출력 JSON: {title:string,hook:string,cards:[{title:string,body:string}],next:{title:string,body:string}}. cards는 정확히 6개이며 순서: 1 계절과 원국의 판세, 2 타고난 무기와 취약 조건, 3 실제 지장간 아이템과 쓰임, 4 재물과 직업의 구체적 방향, 5 관계·배우자궁의 해석, 6 현재 및 다음 해 세운의 핵심 변화. 각 body는 한국어 220~380자, 실제 간지 근거와 현실 장면 1개 이상 포함. 전체 1600~2400자 목표. source와 label은 서버가 붙인다. 제목은 고객의 원국에 어울리는 명리 해석형 제목으로 작성한다.",
+                "출력 JSON: {title:string,hook:string,cards:[{title:string,body:string}],next:{title:string,body:string}}. cards는 정확히 6개이며 순서: 1 계절과 원국의 판세, 2 타고난 무기와 취약 조건, 3 실제 지장간 아이템과 쓰임, 4 재물과 직업의 구체적 방향, 5 관계·배우자궁의 해석, 6 현재 및 다음 해 세운의 핵심 변화. 각 body는 한국어 400~550자, 3개 문단으로 구성한다. 첫 문단은 원국의 실제 생극 작용과 결론, 둘째 문단은 현실에서 나타날 수 있는 구체적인 장면과 적합한 환경, 셋째 문단은 무기를 활용하는 방법과 피할 선택을 설명한다. 전체 2600~3500자 목표. source와 label은 서버가 붙인다. 제목은 고객의 원국에 어울리는 명리 해석형 제목으로 작성한다.",
+                "특히 첫 장은 월지의 계절이 일간에 실제로 어떤 환경을 만드는지, 일간을 돕거나 제약하는 글자가 어디에 있는지 연결해 하나의 명확한 판세를 도출한다. 두 번째 장은 천간의 능력과 지지의 환경을 구별하고 적어도 두 글자의 상호작용을 설명한다. 세 번째 장은 실제 지장간에서 두 가지 아이템을 찾아 각각 현실적 쓰임과 발동 조건을 설명한다.",
+                "재물은 단순 재성 유무가 아니라 식상에서 재성으로 이어지는지, 관인과 자원 관리가 어떤 방식으로 작동하는지 보고 적합한 업무 환경 두 가지와 주의할 수익 방식을 제시한다. 관계는 일지와 다른 지지의 연결을 근거로 원하는 관계와 갈등을 줄이는 방법을 설명한다. 연운은 현재 대운과 올해 및 다음 해의 간지를 비교하되 시기와 사건을 확정하지 않는다.",
+                "고객에게 직접 말하는 전문 상담 문체로 작성하라. 매 문단마다 '~가능성입니다', '~살펴야 합니다'만 반복하지 말고 근거를 들어 현재 해석 범위 안에서 실질적인 결론을 제시한다. 글자 수를 채우기 위한 교과서 설명은 금지한다.",
                 "무료에서도 실질적인 결론을 먼저 알려주고, 유료 안내에서는 해당 원국의 아직 풀지 않은 구체적인 질문 2개를 제시한다. 상세 대운 연표, 월별 타이밍, 해금 연도는 공개하지 않는다. 개인에게 특정 사건이나 수익을 보장하지 않는다."
               ].filter(Boolean).join("\n")},
-              {role:"user",content:JSON.stringify({chart:pillars,timeUnknown,evidence,annual:sewoon.list.slice(0,2),verifiedCards:base.cards.map(({label,source,body})=>({label,source,body}))})}
+              {role:"user",content:JSON.stringify({chart:pillars,timeUnknown,evidence,currentDaewoon:timeUnknown?null:(daewoon.list||[]).find(d=>d.startYear<=sewoon.list[0]?.year&&d.endYear>=sewoon.list[0]?.year)||null,annual:sewoon.list.slice(0,2),verifiedCards:base.cards.map(({label,source,body})=>({label,source,body}))})}
             ]
-          }, {timeout:24000,maxRetries:0});
+          }, {timeout:45000,maxRetries:0});
           const raw = JSON.parse(completion.choices?.[0]?.message?.content || "{}");
           const validText = (v,min,max) => typeof v==="string" && v.trim().length>=min && v.length<=max;
           if (Array.isArray(raw.cards) && raw.cards.length===base.cards.length &&
-              raw.cards.every(x=>validText(x?.title,3,100)&&validText(x?.body,150,700)) &&
-              validText(raw.title,3,100) && validText(raw.hook,40,600) &&
+              raw.cards.every(x=>validText(x?.title,3,100)&&validText(x?.body,260,1000)) &&
+              validText(raw.title,3,100) && validText(raw.hook,25,600) &&
               validText(raw.next?.title,5,120) && validText(raw.next?.body,40,600)) {
             preview.preview.dossier={...base,title:raw.title,hook:raw.hook,cards:base.cards.map((card,i)=>({...card,title:raw.cards[i].title,body:raw.cards[i].body})),next:raw.next};
             preview.result=[raw.hook,...raw.cards.map(x=>x.title+"\n"+x.body)].join("\n\n");
