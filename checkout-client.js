@@ -73,7 +73,7 @@
     $('bankButton').disabled = true; message.textContent = '';
     try { if(isBirthReport())localStorage.setItem('sajuwar_report_profile',JSON.stringify(reportProfile())); const data = await jsonRequest('/api/orders/bank-transfer', payload()); order = data.order; bank = data.bankAccount; showDeposit(); }
     catch (error) {
-      if (error.order?.payment_method === 'bank_transfer' && error.order.status !== '확인완료') { order = error.order; showDeposit(); }
+      if (error.order?.payment_method === 'bank_transfer' && error.order.status === '입금대기') { order = error.order; showDeposit(); }
       else message.textContent = error.message;
     } finally { $('bankButton').disabled = false; }
   });
