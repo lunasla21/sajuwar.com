@@ -325,6 +325,16 @@
   @media (prefers-reduced-motion: reduce) {
     .recon-dossier { animation: none; }
   }
+
+  .dossier-signals {padding:0;background:transparent;border:0;display:grid;gap:14px}
+  .dossier-signals li,.dossier-signals li+li {display:flex;flex-direction:column;gap:10px;background:#f7f1e5;color:#242923;border:1px solid #d8c4a1;border-radius:12px;padding:20px 18px;box-shadow:0 5px 18px #0002}
+  .dossier-signal-label {color:#8a5d23;letter-spacing:.08em;font-size:12px;font-weight:800}
+  .dossier-signal-source {display:block;color:#655848;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+  .dossier-signals h3 {color:#242923;font-size:20px;line-height:1.45;margin:0 0 12px;word-break:keep-all;overflow-wrap:anywhere}
+  .dossier-signal-body {color:#3d4038;font-size:15px;line-height:1.9;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+  .dossier-hook {line-height:1.85;white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere}
+  .dossier-upgrade {border:1px solid #c7a669;box-shadow:0 0 24px #b6933d18}
+  @media(min-width:700px){.dossier-signals{padding:0}.dossier-signals li{padding:24px}}
 </style></head>
 <body>
   <main class="app">
@@ -342,7 +352,7 @@
           <a class="menu-link paid-analysis" href="#" data-product="money"><span>재물 전선</span><small>MONEY</small></a>
           <a class="menu-link" href="#relation"><span>관계전 분석</span><small>RELATION</small></a>
           <a class="menu-link paid-analysis" href="#" data-product="yearly"><span>2026 전선 보고서</span><small>YEARLY</small></a>
-          <a class="menu-link" href="#free"><span>전투 유형 미리보기</span><small>FREE</small></a>
+          <a class="menu-link" href="#free"><span>무료 원국 정밀 분석</span><small>FREE</small></a>
           <a class="menu-link" href="/birth-profiles.html"><span>내 사주 보관함</span><small>PROFILES</small></a>
           <a class="menu-link" href="/reports.html"><span>작전 보관함</span><small>MY REPORTS</small></a>
         </nav>
@@ -367,14 +377,14 @@
 
     <section class="section" id="free">
       <div class="free-banner">
-        <img class="free-scout" src="assets/recon-commander-v1.png" alt="전투 유형 미리보기을 안내하는 여성 정찰관">
+        <img class="free-scout" src="assets/recon-commander-v1.png" alt="무료 원국 정밀 분석을 안내하는 여성 정찰관">
         <div class="free-copy">
-          <span class="free-badge">FREE · 짧은 미리보기</span>
+          <span class="free-badge">FREE · 원국 정밀 브리핑</span>
           <p class="eyebrow">SCOUT OFFICER · ONLINE</p>
-          <h3>무료 사주 맛보기<span>나의 전쟁터를 확인하세요.</span></h3>
-          <p>사주 원국 · 일간의 물상 · 태어난 계절 · 오행 비율을 무료로 확인하세요.</p>
+          <h3>무료 사주 정밀 분석<span>당신의 원국에는 어떤 무기가 숨어 있을까?</span></h3>
+          <p>계절과 원국의 판세, 숨은 아이템, 재물·직업·인연과 다가오는 세운까지 분석합니다.</p>
           <button class="open-recon" type="button">무료로 나의 전쟁터 확인하기 →</button>
-          <p class="free-microcopy">결제 없이 바로 시작 · 결과 즉시 확인</p>
+          <p class="free-microcopy">결제 없이 시작 · 개인별 원국 분석</p>
         </div>
       </div>
     </section>
@@ -552,7 +562,7 @@
     function openPaidProduct(productKey){const item=paidProducts[productKey];if(!item)return;window.sajuwarTrack?.("product_click",item.title);clearTimeout(characterTimer);productModal.className="product-modal open";document.getElementById("productBadge").textContent=item.badge;document.getElementById("productTitle").textContent=item.title;document.getElementById("productDesc").textContent=item.desc;document.getElementById("productPrice").textContent=item.price;document.getElementById("productList").innerHTML=item.items.map(text=>`<li>${text}</li>`).join("");document.getElementById("productPay").href=`/payment.html?product=${encodeURIComponent(item.product)}`;if(item.character){document.getElementById("characterImage").src=item.character;document.getElementById("characterImage").alt=item.role;document.getElementById("characterRole").textContent=item.role;document.getElementById("characterLine").textContent=item.line;document.getElementById("characterDesc").textContent=item.characterDesc;document.getElementById("characterStage").style.setProperty("--character-accent",item.accent);characterTimer=setTimeout(()=>productModal.classList.add("reveal"),2800)}else{productModal.classList.add("no-character")}document.body.style.overflow="hidden"}
     document.querySelectorAll(".paid-analysis").forEach(card=>card.addEventListener("click",event=>{event.preventDefault();openPaidProduct(card.dataset.product)}));
     const catalog=document.getElementById("catalog"),catalogGrid=document.getElementById("catalogGrid"),catalogFilters=[...document.querySelectorAll(".catalog-filter")];
-    function renderCatalog(category="전체"){catalogFilters.forEach(button=>button.classList.toggle("active",button.dataset.category===category));const keys=Object.keys(paidProducts).filter(key=>category==="전체"||productCategories[key]?.includes(category));catalogGrid.innerHTML=keys.map(key=>{const item=paidProducts[key];return `<button class="catalog-card" type="button" data-product="${key}"><small>${item.badge}</small><h3>${item.title}</h3><p>${item.desc}</p><span class="price">${item.price}</span></button>`}).join("")+(category==="전체"||category==="미리보기"?`<button class="catalog-card free-card" type="button" data-free="true"><small>FREE RECON REPORT</small><h3>전투 유형 미리보기</h3><p>전투 유형·핵심 무기 한 가지·짧은 해석을 확인합니다.</p><span class="price">무료</span></button>`:"");}
+    function renderCatalog(category="전체"){catalogFilters.forEach(button=>button.classList.toggle("active",button.dataset.category===category));const keys=Object.keys(paidProducts).filter(key=>category==="전체"||productCategories[key]?.includes(category));catalogGrid.innerHTML=keys.map(key=>{const item=paidProducts[key];return `<button class="catalog-card" type="button" data-product="${key}"><small>${item.badge}</small><h3>${item.title}</h3><p>${item.desc}</p><span class="price">${item.price}</span></button>`}).join("")+(category==="전체"||category==="미리보기"?`<button class="catalog-card free-card" type="button" data-free="true"><small>FREE RECON REPORT</small><h3>무료 원국 정밀 분석</h3><p>전투 유형·핵심 무기 한 가지·짧은 해석을 확인합니다.</p><span class="price">무료</span></button>`:"");}
     function openCatalog(category="전체"){renderCatalog(category);catalog.classList.add("open");catalog.setAttribute("aria-hidden","false");document.body.style.overflow="hidden";catalog.scrollTop=0;window.sajuwarTrack?.("catalog_open",category)}
     function closeCatalog(){catalog.classList.remove("open");catalog.setAttribute("aria-hidden","true");document.body.style.overflow=""}
     document.querySelectorAll(".open-catalog").forEach(link=>link.addEventListener("click",event=>{event.preventDefault();openCatalog(link.dataset.category)}));
@@ -638,7 +648,7 @@
         return node;
       }
 
-      byId("dossierOwner").textContent = `${payload.name}님의 무기`;
+      byId("dossierOwner").textContent = `${payload.name}님의 원국 정밀 브리핑`;
       byId("reportTitle").textContent = dossier.title || preview.weapon || "내 무기 정찰 결과";
       byId("dossierHook").textContent = dossier.hook || preview.type || "";
       byId("dossierGlyph").textContent = day && stems.includes(day) ? day : "";
@@ -670,7 +680,7 @@
       byId("dossierNextBody").textContent = dossier.next?.body || "태어난 계절과 글자들의 관계를 바탕으로 무기의 활용 조건을 살펴봅니다.";
 
       byId("dossierChart").open = true;
-      byId("previewType").textContent = preview.type || "";
+      byId("previewType").textContent = `${pillars.day || ""} 일주 · ${preview.season || ""}의 전장`;
       const calendar = payload.calendarType === "lunar" ? "음력" : "양력";
       const inputTime = payload.timeUnknown ? "시간 미상" : payload.time;
       byId("reconInputProof").textContent = `입력 ${payload.birth} (${calendar}) · ${inputTime} / 계산 양력 ${pillars.solarDate || "확인 불가"} / 일주 ${pillars.day || "미상"}`;
@@ -729,12 +739,12 @@
       let percent = 0;
       const percentEl = document.getElementById("scanPercent");
       const statusEl = document.getElementById("scanStatus");
-      const statuses = ["천간 · 지지 좌표 연결 중", "오행 세력 계산 중", "나의 전투 유형 확인 중", "전투 유형 미리보기 준비 중"];
+      const statuses = ["천간 · 지지 좌표 연결 중", "오행 세력 계산 중", "지장간과 숨은 무기 해석 중", "개인별 전장 전략 작성 중"];
       const timer = setInterval(() => {
         percent = Math.min(93, percent + 5);
         percentEl.textContent = percent + "%";
         statusEl.textContent = statuses[Math.min(3, Math.floor(percent / 25))];
-      }, 130);
+      }, 800);
       const payload = {
         name,
         birth: `${value("reconYear")}-${pad(value("reconMonth"))}-${pad(value("reconDay"))}`,
