@@ -5619,30 +5619,38 @@
     function renderFreeReportSequence(name, data, includePaidPrompt = true) {
       if (data.access_level === "preview") {
         const sample = data.preview || {};
-
-        const pillars=data.pillars||{};
-        const day=splitPillar(pillars.day).gan, month=splitPillar(pillars.month).ji;
-        const colors={목:"#65c89a",화:"#ff826d",토:"#e6bd72",금:"#d7dce8",수:"#78b9ef"};
-        const bars=Object.entries(sample.counts||{}).map(([el,count])=>{
-          const pct=sample.total?Math.round(count/sample.total*1000)/10:0;
-          return `<div class="recon-bar"><strong style="color:${colors[el]||"#fff"}">${escapeHtml(el)}</strong><div><i style="width:${pct}%;background:${colors[el]||"#aaa"}"></i></div><span>${count}개 · ${pct}%</span></div>`;
+        const pillars = data.pillars || {};
+        const day = splitPillar(pillars.day).gan;
+        const month = splitPillar(pillars.month).ji;
+        const colors = {목:"#65c89a",화:"#ff826d",토:"#e6bd72",금:"#d7dce8",수:"#78b9ef"};
+        const bars = Object.entries(sample.counts || {}).map(([el, count]) => {
+          const pct = sample.total ? Math.round(count / sample.total * 1000) / 10 : 0;
+          return `<div class="recon-bar"><strong style="color:${colors[el] || "#fff"}">${escapeHtml(el)}</strong><div><i style="width:${pct}%;background:${colors[el] || "#aaa"}"></i></div><span>${count}개 · ${pct}%</span></div>`;
         }).join("");
-        const gods=[["year","년간"],["month","월간"],["hour","시간"]].filter(([k])=>!(k==="hour"&&data.timeUnknown)).map(([k,label])=>{const ch=splitPillar(pillars[k]).gan;const god=getTenGod(day,ch);return god?`${label} ${ch}(${god}): ${tenGodCopy[god]||""}`:"";}).filter(Boolean);
-        const hidden=(hiddenGan[month]||[]).map(ch=>`${ch}(${getTenGod(day,ch)})`).join(" · ");
-        const items=Object.entries(sample.counts||{});const max=Math.max(0,...items.map(([,n])=>n));const frequent=items.filter(([,n])=>n===max&&n>0).map(([k])=>k).join("·");const missing=items.filter(([,n])=>n===0).map(([k])=>k).join("·");
-        const card=(n,title,body)=>`<article class="recon-reading"><span>INTEL ${n}</span><h3>${title}</h3><p>${escapeHtml(body)}</p></article>`;
-        return `<section class="recon-board recon-hero"><div class="recon-kicker">FREE RECON / 전장 정찰 보고서</div><h2>${escapeHtml(name)}님의 첫 번째 전장</h2><div class="recon-emblem">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.type||"전략가")}</h3><p>${escapeHtml(sample.season||"")}의 ${escapeHtml(sample.image||"")}</p><p>${escapeHtml(sample.summary||"")}</p></section>
-          ${renderReconChart(pillars,data.timeUnknown)}
-          <section class="recon-board"><div class="recon-kicker">ELEMENT DISTRIBUTION</div><h2>오행 배치 · 전장 자원</h2>${bars}<p class="recon-note">표면 글자 ${sample.total||0}개 기준입니다. 월령·통근·지장간의 실제 세력과는 다릅니다.</p></section>
-          <section class="recon-board"><div class="recon-kicker">BATTLEFIELD INTELLIGENCE</div><h2>나의 전장 5대 정찰 분석</h2><div class="recon-intel">
-          ${card("01","나의 본질과 계절",sample.basis||"원국의 일간과 월지를 함께 살펴봅니다.")}
-          ${card("02","오행의 배치와 균형",(sample.battle||"")+(frequent?" 표면에서 반복되는 기운은 "+frequent+"입니다.":"")+(missing?" "+missing+"의 부재만으로 부족하거나 불리하다고 단정하지 않습니다.":""))}
-          ${card("03","천간에 드러난 역할",gods.length?gods.join(". ")+". 이는 십성의 상징적 역할이며 실제 발현은 원국 전체의 관계에 따라 달라집니다.":"확인 가능한 천간을 기준으로 역할을 살펴봅니다.")}
-          ${card("04","월지 속 숨은 자원",hidden?"월지 "+month+"의 지장간은 "+hidden+"입니다. 겉으로 보이는 글자뿐 아니라 계절 내부에 자리한 기운도 함께 읽어야 합니다.":"월지 정보를 확인해주세요.")}
-          ${card("05","오늘의 전략 실천",(sample.summary||"")+" 자신의 경험과 대조해 실제로 잘 발휘된 능력 한 가지와 더 보완할 조건 한 가지를 기록해보세요.")}
+        const gods = [["year", "년주"], ["month", "월주"], ["hour", "시주"]]
+          .filter(([key]) => !(key === "hour" && data.timeUnknown))
+          .map(([key, label]) => {
+            const stem = splitPillar(pillars[key]).gan;
+            const god = getTenGod(day, stem);
+            return god ? `${label} 천간 ${stem}(${god}) 확인. ${tenGodCopy[god]}입니다.` : "";
+          })
+          .filter(Boolean);
+        const hidden = (hiddenGan[month] || []).map(stem => {
+          const god = getTenGod(day, stem);
+          return god ? `${stem}(${god})` : stem;
+        }).join(" · ");
+        const card = (n, title, body) => `<article class="recon-reading"><span>INTEL ${n}</span><h3>${title}</h3><p>${escapeHtml(body)}</p></article>`;
+        return `<section class="recon-board recon-hero"><div class="recon-kicker">FREE RECON</div><h2>${escapeHtml(name)}님의 전장 정찰 보고서</h2><div class="recon-emblem">${renderElementGlyph(sample.stem)}</div><h3>${escapeHtml(sample.type || "전략가")}</h3><p>${escapeHtml([sample.season, sample.image].filter(Boolean).join(" · "))}</p><p>${escapeHtml(sample.summary || "")}</p></section>
+          ${renderReconChart(pillars, data.timeUnknown)}
+          <section class="recon-board"><div class="recon-kicker">ELEMENT DISTRIBUTION</div><h2>오행 배치 · 전장 자원</h2>${bars}<p class="recon-note">지도에 드러난 글자 ${sample.total || 0}개를 세었습니다. 실제 세력은 계절과 뿌리(통근), 지장간까지 함께 읽습니다.</p></section>
+          <section class="recon-board"><div class="recon-kicker">BATTLEFIELD INTELLIGENCE</div><h2>전선에서 들어온 정찰 보고</h2><div class="recon-intel">
+          ${card("01", "전장의 날씨", sample.basis || "월지가 보여주는 계절과 일간의 배치를 함께 살핍니다.")}
+          ${card("02", "보급 현황", sample.battle || "다섯 오행이 서로 밀어주고 견제하는 배치를 살핍니다.")}
+          ${card("03", "전면에 선 역할", gods.length ? gods.join(" ") + " 어느 역할이 앞에 설지는 계절과 원국 전체의 배치에 달려 있습니다." : "현재 확인된 천간으로는 전면의 역할을 읽기 어렵습니다.")}
+          ${card("04", "월지 아래 숨은 자원", hidden ? `월지 ${month} 아래에서 ${hidden} 발견. 겉에서 보이는 천간과 함께 계절 안쪽의 기운도 살펴야 합니다.` : "월지의 좌표가 확인되면 그 아래 숨은 지장간을 살필 수 있습니다.")}
+          ${card("05", "작전일지에 두 줄", "최근 겪은 일 하나를 떠올리십시오. 실제로 써먹은 강점 한 줄, 다음번에 보강할 조건 한 줄. 오늘의 작전일지는 이 두 줄이면 됩니다.")}
           </div></section>
-          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 심층 전략</p><h2 class="section-title">원국을 넘어 실제 선택의 방향으로</h2>${(sample.questions||[]).map(q=>`<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
-
+          <section class="box upgrade-callout"><p class="eyebrow">다음 전장 · 심층 전략</p><h2 class="section-title">원국을 넘어 실제 선택의 방향으로</h2>${(sample.questions || []).map(q => `<p>🔒 ${escapeHtml(q)}</p>`).join("")}<a class="button" href="/payment.html?product=premium_report">1,000원으로 전체 전장 열기 →</a><p class="small">평생 대운과 향후 10년 전략은 9,900원 마스터북에서 확인할 수 있습니다.</p></section>`;
       }
       const primaryWeapon = getPrimaryWeapon(data.pillars);
       const personalizedReport = cleanText(data.result);
