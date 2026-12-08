@@ -17,7 +17,7 @@ const ELEMENTS = {甲:'목',乙:'목',丙:'화',丁:'화',戊:'토',己:'토',�
 const SEASONS = {寅:'초봄',卯:'봄',辰:'늦봄',巳:'초여름',午:'여름',未:'늦여름',申:'초가을',酉:'가을',戌:'늦가을',亥:'초겨울',子:'겨울',丑:'늦겨울'};
 const IMAGES = {甲:'큰 나무',乙:'풀과 꽃',丙:'태양',丁:'등불',戊:'산과 대지',己:'밭과 흙',庚:'단단한 쇠',辛:'정교한 금속',壬:'큰 물',癸:'비와 이슬'};
 const SEASON_POWER = {寅:'목',卯:'목',辰:'토',巳:'화',午:'화',未:'토',申:'금',酉:'금',戌:'토',亥:'수',子:'수',丑:'토'};
-function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = 'solar' }) {
+function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = 'solar', sewoon = [] }) {
   const stem = String(pillars.day || '')[0], branch = String(pillars.month || '')[1];
   const [baseType, weapon, baseSummary] = TYPES[stem] || ['탐색 중인 전략가', '', '일간 좌표를 확보하지 못했습니다. 출생 정보를 확인해 주십시오.'];
   const counts = {목:0,화:0,토:0,금:0,수:0};
@@ -55,7 +55,7 @@ function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = '
   const underground = !total ? '' : absent ? ` 겉에 보이지 않는 ${absent} 기운은 지장간에 숨어 있을 수 있습니다.` : ' 다섯 오행이 모두 지도 위에 모습을 드러냈습니다.';
   const battle = `${surface} 오행은 서로 돕고 견제합니다.${underground} 실제 세력은 계절과 서로 얽힌 배치까지 겹쳐 읽어야 드러납니다.`;
   const questions = ['내 사주에서 반드시 살려야 하는 글자는 무엇일까?', '나에게 맞는 재물·직업·인연의 방향은 무엇일까?', '현재 대운은 내 전장에 어떤 환경을 만드는가?'];
-  const dossier = buildFreeDossier({ stem, branch, season, monthRole, dayBranch, dayRole, counts, total, leaders });
-  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null,dossier},result:[basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
+  const dossier = buildFreeDossier({ stem, branch, season, monthRole, dayBranch, dayRole, counts, total, leaders, pillars, timeUnknown, sewoon });
+  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null,dossier},result:dossier ? [dossier.hook,...dossier.cards.map(c=>c.title+'\n'+c.body)].join('\n\n') : [basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
 }
 module.exports = { buildFreePreview };
