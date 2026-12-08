@@ -994,7 +994,7 @@ async function handleAnalyze(req, res) {
       const preview = require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list });
       // Public preview: bounded AI interpretation, with deterministic chart and evidence.
       // Keep private rules server-side and never return raw instructions.
-      if (client && preview.preview?.dossier) {
+      if (client && preview.preview?.dossier && req.body?.quickPreview !== true) {
         try {
           const evidence = buildFreeAnalysisEvidence(pillars, sewoon, timeUnknown);
           const base = preview.preview.dossier;
