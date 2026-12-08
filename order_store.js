@@ -143,8 +143,8 @@ function createOrderStore(baseDir) {
     if (duplicate) {
       throw makeError(
         duplicate.status === ORDER_STATUS.CONFIRMED
-          ? "Product already purchased"
-          : "Order already waiting for deposit",
+          ? "이미 구매한 분석 대상입니다. 내 작전실에서 기존 리포트를 열어주세요."
+          : "기존 입금 대기 주문이 있습니다. 내 작전실에서 확인해주세요.",
         409,
         { order: duplicate }
       );
@@ -319,8 +319,7 @@ function createOrderStore(baseDir) {
     const currentProfile = purchases[index].report_profile || null;
     const currentKey = currentProfile ? reportProfileKey(currentProfile) : "";
 
-    const cacheExpiresAt = Date.parse(purchases[index].report_expires_at || "");
-    const hasActiveCache = purchases[index].report_cache && cacheExpiresAt > Date.now();
+    if (purchases.some((p,i) => i !== index && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
 
     if (currentProfile && currentKey !== nextKey && correctBirthInfo && product_id === "master_intelligence_report" && !purchases[index].birth_info_corrected_at && normalized.name === normalizeReportProfile(currentProfile).name && normalized.gender === normalizeReportProfile(currentProfile).gender) {
       purchases[index] = {...purchases[index], report_profile: normalized, report_profile_key: nextKey, birth_info_corrected_at: new Date().toISOString(), report_cache: null, report_expires_at: null};
