@@ -758,8 +758,19 @@
       };
       localStorage.setItem("sajuwar_report_profile", JSON.stringify(payload));
       try {
-        const response = await fetch("/analyze", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(payload) });
-        const data = await response.json();
+        let data;
+        for (let attempt=0;attempt<2;attempt++) {
+          try {
+            const response=await fetch("/analyze",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({...payload,quickPreview:attempt===1})});
+            const raw=await response.text();
+            if(!response.ok && response.status<500){let info;try{info=JSON.parse(raw)}catch{}throw Object.assign(new Error(info?.result||"출생정보를 다시 확인해주세요."),{permanent:true});}
+            if(!response.ok)throw Error("서버 연결 오류");
+            data=JSON.parse(raw);
+            if(!data?.pillars||!data?.preview)throw Error("분석 응답 오류");
+            break;
+          }catch(e){if(e.permanent)throw e;if(attempt===1)throw Error("분석 서버 연결이 원활하지 않습니다. 잠시 후 다시 분석해주세요.");statusEl.textContent="원국 분석을 다시 연결하고 있습니다.";await new Promise(r=>setTimeout(r,1000));}
+        }
+        const response={ok:true};
         if (!response.ok) throw new Error(data.result || "분석에 실패했습니다.");
         clearInterval(timer);
         percentEl.textContent = "100%";
@@ -770,7 +781,8 @@
         document.getElementById("reportTitle").focus({ preventScroll:true });
       } catch (error) {
         clearInterval(timer);
-        alert(error.message);
+        console.warn("Free report:",error?.name);
+        alert("무료 사주 분석을 완료하지 못했습니다. "+(error?.permanent?error.message:"출생정보는 유지됩니다. 다시 분석해주세요."));
         showRecon("form");
       }
     });
