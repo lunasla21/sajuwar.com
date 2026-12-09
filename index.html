@@ -5668,12 +5668,14 @@
             <span>${count}개 · ${percent}%</span>
           </div>`;
         }).join("");
-        const scan = cards.filter(card => card?.title && card?.body).map(card => `
+        const renderCards = items => items.filter(card => card?.title && card?.body).map(card => `
           <article class="recon-reading">
             ${card.label ? `<span>${escapeHtml(card.label)}</span>` : ""}
             <h3>${escapeHtml(card.title)}</h3>
             <p style="line-height:1.85;word-break:keep-all">${escapeHtml(card.body)}</p>${card.source ? `<p class="recon-note">분석 근거 · ${escapeHtml(card.source)}</p>` : ""}
           </article>`).join("");
+        const scan = renderCards(cards);
+        const equipment = renderCards(Array.isArray(dossier.equipment) ? dossier.equipment.slice(0, 2) : []);
 
         return `
           <section class="recon-board recon-hero">
@@ -5683,6 +5685,7 @@
           </section>
           ${renderReconChart(pillars, data.timeUnknown)}
           ${scan ? `<div class="recon-intel">${scan}</div>` : ""}
+          ${equipment ? `<section class="recon-intel" aria-label="원국 장비">${equipment}</section>` : ""}
           ${mission?.title && mission.body ? `
             <section class="recon-board recon-mission">
               <div class="recon-kicker">오늘의 첫 작전</div>

@@ -36,12 +36,15 @@ async function paymentFixture(t, mode = 'live', responseStatus = 'DONE') {
   return { orderStore, origin, calls: () => calls };
 }
 
+const reportProfile = { name: '보고서 테스트', birth: '1990-01-15', time: '12:00', gender: 'female', calendarType: 'solar' };
+const orderInput = { product_id: 'premium_report', terms_accepted: true, report_profile: reportProfile };
+
 test('live payment verifies amount and ownership; activation is idempotent', async t => {
   const f = await paymentFixture(t);
   const denied = await post(f.origin, '/api/payments/orders', { product_id: 'premium_report' }); assert.equal(denied.status, 400);
-  const created = await post(f.origin, '/api/payments/orders', { product_id: 'premium_report', terms_accepted: true });
+  const created = await post(f.origin, '/api/payments/orders', orderInput);
   assert.equal(created.data.amount.value, 1000);
-  const retried = await post(f.origin, '/api/payments/orders', { product_id: 'premium_report', terms_accepted: true }); assert.equal(retried.data.orderId, created.data.orderId);
+  const retried = await post(f.origin, '/api/payments/orders', orderInput); assert.equal(retried.data.orderId, created.data.orderId);
   const payload = { orderId: created.data.orderId, paymentKey: 'payment-example', amount: 1000 };
   assert.equal((await post(f.origin, '/api/payments/confirm', { ...payload, amount: 1 })).status, 400);
   assert.equal((await post(f.origin, '/api/payments/confirm', payload, 'u2')).status, 404); assert.equal(f.calls(), 0);
@@ -54,7 +57,7 @@ test('live payment verifies amount and ownership; activation is idempotent', asy
 });
 test('test payment never grants production purchase rights', async t => {
   const f = await paymentFixture(t, 'test');
-  const created = await post(f.origin, '/api/payments/orders', { product_id: 'premium_report', terms_accepted: true });
+  const created = await post(f.origin, '/api/payments/orders', orderInput);
   const result = await post(f.origin, '/api/payments/confirm', { orderId: created.data.orderId, paymentKey: 'test-example', amount: 1000 });
   assert.equal(result.data.testMode, true);
   assert.equal(f.orderStore.hasPurchase({ user_id: 'u1', product_id: 'premium_report' }), false);
@@ -62,7 +65,7 @@ test('test payment never grants production purchase rights', async t => {
 });
 test('unsettled provider response cannot grant rights', async t => {
   const f = await paymentFixture(t, 'live', 'WAITING_FOR_DEPOSIT');
-  const created = await post(f.origin, '/api/payments/orders', { product_id: 'premium_report', terms_accepted: true });
+  const created = await post(f.origin, '/api/payments/orders', orderInput);
   assert.equal((await post(f.origin, '/api/payments/confirm', { orderId: created.data.orderId, paymentKey: 'not-settled', amount: 1000 })).status, 409);
   assert.equal(f.orderStore.listPurchases().length, 0);
 });

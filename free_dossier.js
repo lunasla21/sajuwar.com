@@ -94,22 +94,78 @@ const GOD={
 function god(a,b){if(!STEMS.includes(a)||!STEMS.includes(b)||!a||!b)return '';const d=(ELS.indexOf(stemEl(b))-ELS.indexOf(stemEl(a))+5)%5;return [['비견','겁재'],['식신','상관'],['편재','정재'],['편관','정관'],['편인','정인']][d][STEMS.indexOf(a)%2===STEMS.indexOf(b)%2?0:1];}
 const CLASH=[['子','午'],['丑','未'],['寅','申'],['卯','酉'],['辰','戌'],['巳','亥']];
 const JOIN=[['子','丑'],['寅','亥'],['卯','戌'],['辰','酉'],['巳','申'],['午','未']];
-function buildFreeDossier({stem,branch,dayBranch,pillars={},timeUnknown=false,sewoon=[],counts={},total=0}){
+const EQUIPMENT = {
+  비견: { title: '기준을 맞추는 깃발', body: '같은 목표를 가진 사람과 각자 책임질 구역을 맞추는 데 써보세요.' },
+  겁재: { title: '내 몫을 표시하는 말뚝', body: '역할이 겹칠 때 기여와 몫의 경계를 말로 정해두는 데 써보세요.' },
+  식신: { title: '차곡차곡 채우는 작업대', body: '작은 결과물을 반복해 쌓을 때 손에 익는 재능으로 읽어요.' },
+  상관: { title: '빈틈을 짚는 렌즈', body: '잘 안 돌아가는 방식의 이유를 찾아 다른 방법을 제시할 때 꺼내보세요.' },
+  편재: { title: '보급로를 잇는 지도', body: '한정된 시간에 여러 자원과 사람을 연결할 경로부터 살펴보세요.' },
+  정재: { title: '잔량까지 적는 장부', body: '이미 가진 시간과 자원을 계산해 오래 유지하는 데 써보세요.' },
+  편관: { title: '우선순위를 알리는 신호기', body: '요구가 한꺼번에 몰리면 먼저 대응할 것과 미뤄도 될 것을 가르는 데 써보세요.' },
+  정관: { title: '선 긋는 작전표', body: '맡을 수 있는 범위와 지켜야 할 약속을 정리할 때 꺼내보세요.' },
+  편인: { title: '다른 각도를 보는 프리즘', body: '막힌 문제를 익숙한 분야 밖의 사례나 관점에서 다시 살펴보세요.' },
+  정인: { title: '길을 확인하는 교범', body: '전에 익힌 방법이나 믿을 만한 조언에서 다음 행동의 단서를 찾아보세요.' },
+};
+
+const POSITIONS = { day: '일', month: '월', year: '연', hour: '시' };
+
+function buildEquipment({ pillars, timeUnknown, chartSymbols }) {
+  if (!chartSymbols?.tenGods || !chartSymbols.hiddenStems) return [];
+
+  const { tenGods, hiddenStems } = chartSymbols;
+  const positions = timeUnknown ? ['month', 'year'] : ['month', 'year', 'hour'];
+  const visible = [pillars.day?.[0], ...positions.map(position => pillars[position]?.[0])];
+  const supportingPosition = positions.find(position => EQUIPMENT[tenGods[pillars[position]?.[0]]]);
+  const hiddenCandidates = ['day', ...positions].flatMap(position => {
+    const branch = pillars[position]?.[1];
+    if (!branch) return [];
+    const candidates = hiddenStems[position] || hiddenStems[branch] || [];
+    return candidates.map(candidate => {
+      const stem = typeof candidate === 'string' ? candidate : candidate.stem;
+      return { position, branch, stem, role: tenGods[stem] };
+    }).filter(candidate => EQUIPMENT[candidate.role]);
+  });
+  const hidden = hiddenCandidates.find(candidate => !visible.includes(candidate.stem)) || hiddenCandidates[0];
+  const equipment = [];
+
+  if (supportingPosition) {
+    const stem = pillars[supportingPosition][0];
+    const role = tenGods[stem];
+    equipment.push({
+      label: '보조 장비',
+      ...EQUIPMENT[role],
+      source: `${POSITIONS[supportingPosition]}간 ${stem} · ${role}`,
+    });
+  }
+  if (hidden) {
+    equipment.push({
+      label: '히든 아이템',
+      ...EQUIPMENT[hidden.role],
+      source: `${POSITIONS[hidden.position]}지 ${hidden.branch} 속 ${hidden.stem} · ${hidden.role}`,
+    });
+  }
+
+  return equipment;
+}
+
+function buildFreeDossier({stem,branch,dayBranch,pillars={},timeUnknown=false,sewoon=[],chartSymbols}){
+ const roleFor = target => chartSymbols?.tenGods?.[target] || god(stem, target);
+ const hiddenFor = ({k,b}) => chartSymbols?.hiddenStems?.[k]?.map(item => item.stem) || [...H[b]];
  if(!MATERIAL[stem]||!H[branch]||!H[dayBranch])return undefined;
  const keys=timeUnknown?['day','month','year']:['hour','day','month','year'];
  const labels={hour:'시주',day:'일주',month:'월주',year:'년주'};
  const rows=keys.map(k=>({k,s:pillars[k]?.[0],b:pillars[k]?.[1]})).filter(x=>H[x.b]&&STEMS.includes(x.s||'?'));
- const monthMain=H[branch][0], mg=god(stem,monthMain), dg=god(stem,H[dayBranch][0]);
- const roots=rows.filter(x=>[...H[x.b]].some(s=>stemEl(s)===stemEl(stem))).map(x=>labels[x.k]+' '+x.b);
- const revealed=rows.filter(x=>x.k!=='day').map(x=>({s:x.s,g:god(stem,x.s),loc:labels[x.k]}));
- const hidden=rows.flatMap(x=>[...H[x.b]].map(s=>({s,g:god(stem,s),loc:labels[x.k]+' '+x.b})));
+ const monthMain=H[branch][0], mg=roleFor(monthMain), dg=roleFor(H[dayBranch][0]);
+ const roots=rows.filter(x=>hiddenFor(x).some(s=>stemEl(s)===stemEl(stem))).map(x=>labels[x.k]+' '+x.b);
+ const revealed=rows.filter(x=>x.k!=='day').map(x=>({s:x.s,g:roleFor(x.s),loc:labels[x.k]}));
+ const hidden=rows.flatMap(x=>hiddenFor(x).map(s=>({s,g:roleFor(s),loc:labels[x.k]+' '+x.b})));
  const items=hidden.filter(x=>!rows.some(r=>r.s===x.s)&&x.g).sort((a,b)=>(b.loc.startsWith('월주')?1:0)-(a.loc.startsWith('월주')?1:0));
  const item=items[0]||hidden.find(x=>x.g!=='비견')||hidden[0];
  const pairs=[];for(const [list,label] of [[CLASH,'충'],[JOIN,'육합']])for(const [a,b] of list)if(rows.some(x=>x.b===a)&&rows.some(x=>x.b===b))pairs.push({a,b,label});
  const money= revealed.filter(x=>['정재','편재'].includes(x.g));const moneyHidden=hidden.filter(x=>['정재','편재'].includes(x.g));
  const output=revealed.find(x=>['식신','상관'].includes(x.g))||hidden.find(x=>['식신','상관'].includes(x.g));
  const career=revealed.find(x=>['정관','편관','정인','편인'].includes(x.g))||hidden.find(x=>['정관','편관','정인','편인'].includes(x.g));
- const year=sewoon.find(x=>x.year===2027)||sewoon[0];const yg=year?god(stem,year.ganji[0]):'';
+ const year=sewoon.find(x=>x.year===2027)||sewoon[0];const yg=year?roleFor(year.ganji[0]):'';
  const yrPairs=year?[...CLASH.map(p=>[p,'충']),...JOIN.map(p=>[p,'육합'])].filter(([p])=>p.includes(year.ganji[1])&&rows.some(x=>x.b===p[1-p.indexOf(year.ganji[1])])).map(([p,l])=>p.join('')+l):[];
  const cards=[
  {label:'01 · 전장의 지형',title:SEASON[branch]+'의 '+NAMES[stem]+', '+GOD[mg][1]+'의 환경',source:'월주 '+pillars.month+' · 월지 본기 '+monthMain+' '+mg,body:MATERIAL[stem][0]+' 월지 '+branch+'의 본기 '+monthMain+'는 나에게 '+mg+'에 해당합니다. 태어난 환경에서는 '+GOD[mg][1]+'이 중요한 해석 단서가 됩니다. '+(roots.length?'같은 오행의 뿌리가 '+roots.join(', ')+'에 있으므로 일간의 기반을 함께 읽어야 합니다.':'확인된 지장간에 일간과 같은 오행의 뿌리가 보이지 않으므로 생조하는 글자와 계절 조건을 별도로 살펴야 합니다.')+' 이 조건만으로 신강·신약이나 용신을 단정할 수는 없습니다.'},
@@ -119,6 +175,6 @@ function buildFreeDossier({stem,branch,dayBranch,pillars={},timeUnknown=false,se
  {label:'05 · 관계와 전장의 변수',title:pairs.length?pairs.map(x=>x.a+x.b+x.label).join(' · '):'일지 '+dayBranch+'가 보여주는 관계의 단서',source:'일지 '+dayBranch+' 본기 '+H[dayBranch][0]+' '+dg,body:'일지는 가까운 관계와 생활 기반을 해석하는 자리입니다. 본기 '+H[dayBranch][0]+'('+dg+')는 '+GOD[dg][1]+'이라는 주제를 제시합니다. '+(pairs.length?'원국에서 '+pairs.map(x=>x.a+x.b+x.label).join(', ')+'의 글자 조합이 확인됩니다. 충은 변화나 긴장, 육합은 연결의 가능성을 읽는 단서이지만 이 조합만으로 이별이나 결혼을 단정하지 않습니다.':'확인된 지지에 완성된 육충·육합 쌍은 없습니다. 다른 관계와 운의 변화도 함께 보아야 합니다.')},
  ];
  if(year&&yg)cards.push({label:'06 · 다가오는 세운',title:year.year+'년 '+year.ganji+' · '+yg+'의 등장',source:year.ganji[0]+' '+yg+(yrPairs.length?' / '+yrPairs.join(' · '):''),body:year.ganji[0]+'는 '+NAMES[stem]+'에게 '+yg+'입니다. '+GOD[yg][1]+'을 살펴볼 해석 주제가 생깁니다. '+(yrPairs.length?'세운 지지와 원국 사이 '+yrPairs.join(', ')+'도 확인됩니다. ':'원국과 세운 지지의 뚜렷한 육충·육합은 확인되지 않습니다. ')+'실제 유리함과 실행 시기는 현재 대운 및 원국 전체와 함께 판단해야 합니다.'});
- return {title:NAMES[stem]+' 일간 · '+WEAPON[stem],hook:SEASON[branch]+'에 태어난 '+NAMES[stem]+'. '+GOD[mg][1]+'의 환경에서 '+MATERIAL[stem][1]+'이 주목되는 원국입니다. 당신의 전장에는 '+(item?item.g+'이라는 숨은 활용 단서':'여러 활용 단서')+'도 있습니다.',cards,mission:{title:'나의 무기를 현실에서 점검하기',body:GOD[mg][2]+'과 '+(item?GOD[item.g][2]:'나의 강점')+' 중 지금 상황에 맞는 하나를 선택해 점검해 보세요.'},next:{title:'내 무기는 언제 가장 강해질까?',body:'무료 정찰에서 확인한 '+(item?item.s+' '+item.g+' 아이템':'원국의 단서')+'의 발동 조건, 돈이 되는 방향, '+(year?year.year+'년':'앞으로의')+' 운을 활용할 구체적인 전략을 1,000원 원국 리포트에서 이어서 확인하세요.'}};
+ return {title:NAMES[stem]+' 일간 · '+WEAPON[stem],hook:SEASON[branch]+'에 태어난 '+NAMES[stem]+'. '+GOD[mg][1]+'의 환경에서 '+MATERIAL[stem][1]+'이 주목되는 원국입니다. 당신의 전장에는 '+(item?item.g+'이라는 숨은 활용 단서':'여러 활용 단서')+'도 있습니다.',cards,equipment:buildEquipment({pillars,timeUnknown,chartSymbols}),mission:{title:'나의 무기를 현실에서 점검하기',body:GOD[mg][2]+'과 '+(item?GOD[item.g][2]:'나의 강점')+' 중 지금 상황에 맞는 하나를 선택해 점검해 보세요.'},next:{title:'내 무기는 언제 가장 강해질까?',body:'무료 정찰에서 확인한 '+(item?item.s+' '+item.g+' 아이템':'원국의 단서')+'의 발동 조건, 돈이 되는 방향, '+(year?year.year+'년':'앞으로의')+' 운을 활용할 구체적인 전략을 1,000원 원국 리포트에서 이어서 확인하세요.'}};
 }
 module.exports={buildFreeDossier};

@@ -199,6 +199,16 @@
     padding: 11px 0;
   }
   .dossier-signals li + li { border-top: 1px solid #d7c8ac; }
+  .dossier-equipment {
+    color: #f1eadb;
+    background: #242a2b;
+    border: 1px solid #586061;
+    border-radius: 9px;
+  }
+  .dossier-equipment[hidden] { display: none; }
+  .dossier-equipment li + li { border-color: #586061; }
+  .dossier-equipment .dossier-signal-label { color: #eccb88; }
+  .dossier-equipment .dossier-signal-source { color: #c5cac5; }
   .dossier-signal-label {
     margin: 0;
     color: #87392b;
@@ -494,6 +504,7 @@
           </div>
         </details>
         <p id="analysisUpgradeStatus" role="status" style="color:#e1c99e;font-size:13px;line-height:1.6"></p><ul class="dossier-signals" id="dossierSignals" aria-label="정찰 정보" role="list"></ul>
+        <ul class="dossier-signals dossier-equipment" id="dossierEquipment" aria-label="원국 장비" role="list" hidden></ul>
         <section class="dossier-mission" aria-labelledby="dossierMissionTitle">
           <p class="dossier-label">오늘의 작전</p>
           <h3 id="dossierMissionTitle"></h3>
@@ -664,7 +675,8 @@
       ];
       const hasDossier = Array.isArray(dossier.cards) && dossier.cards.length > 0;
       const cards = hasDossier ? dossier.cards : fallbackCards;
-      byId("dossierSignals").replaceChildren(...cards.map(({ label, title, body, source }) => {
+      const equipment = Array.isArray(dossier.equipment) ? dossier.equipment.slice(0, 2) : [];
+      const renderCard = ({ label, title, body, source }) => {
         const item = make("li");
         const meta = make("div");
         meta.append(make("p", "dossier-signal-label", label));
@@ -673,7 +685,11 @@
         copy.append(make("h3", "", title), make("p", "dossier-signal-body", body));
         item.append(meta, copy);
         return item;
-      }));
+      };
+      byId("dossierSignals").replaceChildren(...cards.map(renderCard));
+      const equipmentList = byId("dossierEquipment");
+      equipmentList.replaceChildren(...equipment.map(renderCard));
+      equipmentList.hidden = !equipment.length;
       byId("dossierMissionTitle").textContent = dossier.mission?.title || "오늘 써먹을 한 가지";
       byId("dossierMissionBody").textContent = dossier.mission?.body || "최근에 써 본 강점 하나를 고르고, 다시 써 볼 상황을 한 줄로 적어 보세요.";
       byId("dossierNextTitle").textContent = dossier.next?.title || "내 무기는 언제 힘을 낼까요?";

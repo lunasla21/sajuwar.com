@@ -249,4 +249,9 @@ function buildAiBrainContext(rootDir, overrides, customerContext) {
 module.exports = {
   DATASET_ORDER,
   buildAiBrainContext,
+  extractYamlBlock,
+  loadExistingDatasetPaths,
+  readGoldenCases,
+  readJsonl,
+  readText,
 };
