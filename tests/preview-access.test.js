@@ -24,7 +24,8 @@ test('public analysis aliases return a bounded preview, even with forged develop
     const r = await analyze(route, { ...profile, paidReport: false, developerMode: true });
     assert.equal(r.status, 200); assert.equal(r.data.access_level, 'preview');
     assert.ok(r.data.preview.type && r.data.preview.weapon && r.data.preview.summary);
-    assert.ok(r.data.result.length < 500);
+    assert.equal(r.data.preview.dossier.equipment.length, 2);
+    assert.ok(r.data.result.length < 4000);
     for (const key of ['daewoon', 'sewoon', 'dailyLuck', 'analysisEvidence', 'developer_debug']) assert.equal(r.data[key], undefined);
     assert.equal(r.data.pillars.hour, '미상'); assert.equal(r.data.upgrade.amount, 1000);
   }
@@ -36,25 +37,31 @@ test('preview types follow calculated stems and do not expose full report data',
   assert.match(wood.preview.basis, /일간 甲/);
 });
 test('requesting paid content requires login and an active product purchase', async () => {
-  assert.equal((await analyze('/analyze', { ...profile, paidReport: true })).status, 401);
+  const paidRequest = { ...profile, paidReport: true, product_id: 'premium_report' };
+  assert.equal((await analyze('/analyze', paidRequest)).status, 401);
   const users = createUserStore(tempDir);
   const auth = users.signup({ name: 'Unpaid', email: 'unpaid@example.com', phone: '01012345678', password: 'test-password' });
-  assert.equal((await analyze('/api/saju', { ...profile, paidReport: true }, auth.token)).status, 403);
+  assert.equal((await analyze('/api/saju', paidRequest, auth.token)).status, 403);
 });
-test('paid entry returns and stores the migrated reading, retains unknown-time profile, and cannot unlock masterbook', async () => {
+test('provider absence preserves the old report and bound entitlement for a free retry', async () => {
   const users = createUserStore(tempDir), orders = createOrderStore(tempDir);
   const auth = users.signup({ name: 'Paid', email: 'paid@example.com', phone: '01012345678', password: 'test-password' });
-  const order = orders.createBankTransferOrder({ user_id: auth.user.id, name: auth.user.name, email: auth.user.email, phone: auth.user.phone, product_id: 'premium_report' });
+  const order = orders.createBankTransferOrder({ user_id: auth.user.id, name: auth.user.name, email: auth.user.email,
+    phone: auth.user.phone, product_id: 'premium_report', report_profile: profile });
   orders.activatePurchase(order);
-  const r = await analyze('/analyze', { ...profile, paidReport: true, product_id: 'premium_report' }, auth.token);
-  assert.equal(r.status, 200); assert.equal(r.data.access_level, 'paid'); assert.equal(r.data.report_version, 'entry-battlefield-v1');
-  assert.ok(r.data.result.length > 500); assert.ok(r.data.daewoon && r.data.sewoon);
-  assert.equal(r.data.pillars.hour, '미상');
-  const cachedResponse = await fetch(origin + '/api/my/report?product_id=premium_report', { headers: { Authorization: 'Bearer ' + auth.token } });
+  orders.saveReportCache({ user_id: auth.user.id, product_id: 'premium_report', profile, response: { result: '기존 리포트' } });
+  const r = await analyze('/analyze', { ...profile, paidReport: true, product_id: 'premium_report', order_id: order.id }, auth.token);
+  assert.equal(r.status, 503);
+  const cachedResponse = await fetch(origin + '/api/my/report?product_id=premium_report&order_id=' + order.id,
+    { headers: { Authorization: 'Bearer ' + auth.token } });
   assert.equal(cachedResponse.status, 200);
-  const cached = await cachedResponse.json(); assert.equal(cached.profile.timeUnknown, true); assert.equal(cached.profile.birthRegion, '서울'); assert.equal(cached.response.result, r.data.result);
+  const cached = await cachedResponse.json();
+  assert.equal(cached.needs_regeneration, true);
+  assert.equal(cached.profile.timeUnknown, true);
+  assert.equal(cached.profile.birthRegion, '서울');
+  assert.equal(cached.response.result, '기존 리포트');
   assert.equal((await analyze('/analyze', { ...profile, paidReport: true, product_id: 'master_intelligence_report' }, auth.token)).status, 403);
-  assert.equal((await analyze('/analyze', { ...profile, birth: '1991-01-15', paidReport: true }, auth.token)).status, 403);
+  assert.equal((await analyze('/analyze', { ...profile, birth: '1991-01-15', paidReport: true, product_id: 'premium_report' }, auth.token)).status, 403);
 });
 
 
@@ -100,15 +107,15 @@ test('free dossier personalizes the weapon, battlefield and next question withou
   const changedHour = buildFreePreview({ pillars: { ...winter, hour: '癸酉' }, timeUnknown: true });
   const { dossier, counts } = preview.preview;
 
-  assert.equal(dossier.cards.length, 3);
+  assert.equal(dossier.cards.length, 5);
   assert.match(dossier.cards[0].source, /子/);
-  assert.match(dossier.cards[1].source, /寅/);
-  assert.match(dossier.cards[2].title, new RegExp('화 기운이 6개 중 ' + counts.화 + '개'));
+  assert.match(dossier.cards[4].source, /寅/);
+  assert.equal(counts.화, 3);
   assert.equal(dossier.title, summer.preview.dossier.title);
   assert.notEqual(dossier.cards[0].title, summer.preview.dossier.cards[0].title);
-  assert.notEqual(dossier.cards[1].title, summer.preview.dossier.cards[1].title);
-  assert.notEqual(dossier.mission.title, otherWeapon.preview.dossier.mission.title);
-  assert.notEqual(dossier.next.title, otherWeapon.preview.dossier.next.title);
+  assert.notEqual(dossier.cards[4].source, summer.preview.dossier.cards[4].source);
+  assert.notEqual(dossier.mission.body, otherWeapon.preview.dossier.mission.body);
+  assert.notEqual(dossier.next.body, otherWeapon.preview.dossier.next.body);
   assert.deepEqual(dossier, changedHour.preview.dossier);
   assert.equal(preview.upgrade.url, '/payment.html?product=premium_report');
   assert.equal(preview.upgrade.amount, 1000);
