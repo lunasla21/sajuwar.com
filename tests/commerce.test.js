@@ -4,7 +4,7 @@ const express = require('express');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { createOrderStore } = require('../order_store');
+const { COMPATIBILITY_PRODUCT_IDS, PRODUCTS, createOrderStore, normalizeCompatibilityProfile, compatibilityProfileKey } = require('../order_store');
 const { createUserStore } = require('../user_store');
 const { registerPaymentRoutes } = require('../payment_routes');
 const { registerOAuthRoutes, safeReturn } = require('../oauth_routes');
@@ -35,6 +35,79 @@ async function paymentFixture(t, mode = 'live', responseStatus = 'DONE') {
   const origin = await serve(t, app);
   return { orderStore, origin, calls: () => calls };
 }
+
+const compatibilityProfile = {
+  relationshipType: '결혼 궁합',
+  people: [
+    { name: '검증 A', birth: '2000-02-29', time: '10:00', gender: 'female', calendarType: 'solar' },
+    { name: '검증 B', birth: '1990-05-06', time: '16:00', gender: 'male', calendarType: 'lunar' },
+  ],
+};
+
+test('compatibility checkout validates the pair and its calendar dates before creating an order', () => {
+  const reversed = { ...compatibilityProfile, people: [...compatibilityProfile.people].reverse() };
+  assert.deepEqual(normalizeCompatibilityProfile(compatibilityProfile), compatibilityProfile);
+  assert.equal(compatibilityProfileKey(compatibilityProfile), compatibilityProfileKey(reversed));
+  assert.notEqual(compatibilityProfileKey(compatibilityProfile), compatibilityProfileKey({ ...compatibilityProfile, relationshipType: '연애 궁합' }));
+
+  const [first, second] = compatibilityProfile.people;
+  for (const invalidFirst of [
+    { ...first, birth: '2001-02-29' },
+    { ...first, birth: '1900-01-30', calendarType: 'lunar' },
+    { ...first, time: '24:00' },
+  ]) {
+    assert.throws(() => normalizeCompatibilityProfile({ ...compatibilityProfile, people: [invalidFirst, second] }), { status: 400 });
+  }
+  assert.throws(() => normalizeCompatibilityProfile({ ...compatibilityProfile, relationshipType: '다른 유형' }), { status: 400 });
+});
+
+test('compatibility bank-transfer entitlements stay bound to the selected pair, order and tier', t => {
+  const { orderStore } = store(t);
+  const account = { user_id: 'u1', name: 'Tester', email: 'tester@example.com', phone: '01012345678' };
+  const first = { ...account, product_id: 'compatibility_connection', compatibility_profile: compatibilityProfile };
+  const firstOrder = orderStore.createBankTransferOrder(first);
+  const reversed = { ...compatibilityProfile, people: [...compatibilityProfile.people].reverse() };
+  assert.throws(() => orderStore.createBankTransferOrder({ ...first, compatibility_profile: reversed }), { status: 409 });
+  const masterOrder = orderStore.createBankTransferOrder({ ...first, product_id: 'compatibility_master' });
+  const unionOrder = orderStore.createBankTransferOrder({ ...first, product_id: 'compatibility_union' });
+  const switchedPerson = { ...compatibilityProfile.people[0], birth: '2000-02-28' };
+  const secondPair = { ...compatibilityProfile, people: [switchedPerson, compatibilityProfile.people[1]] };
+  const secondOrder = orderStore.createBankTransferOrder({ ...first, compatibility_profile: secondPair });
+  assert.deepEqual(COMPATIBILITY_PRODUCT_IDS.map(id => PRODUCTS[id].amount), [1900, 19800, 49800]);
+  assert.deepEqual([firstOrder.amount, masterOrder.amount, unionOrder.amount], [1900, 19800, 49800]);
+  assert.equal(PRODUCTS.compatibility_report.amount, 2900);
+
+  const entitlement = { user_id: 'u1', product_id: firstOrder.product_id, order_id: firstOrder.id };
+  assert.equal(orderStore.hasPurchase(entitlement), false);
+  assert.deepEqual(orderStore.activatePurchase(firstOrder).purchase.compatibility_profile, compatibilityProfile);
+  orderStore.activatePurchase(secondOrder);
+  assert.equal(orderStore.hasPurchase(entitlement), true);
+  assert.deepEqual(orderStore.getPurchase(entitlement).compatibility_profile, compatibilityProfile);
+  assert.deepEqual(orderStore.getPurchase({ ...entitlement, order_id: secondOrder.id }).compatibility_profile, secondPair);
+  assert.equal(orderStore.hasPurchase({ ...entitlement, product_id: 'compatibility_master' }), false);
+  assert.equal(orderStore.getPurchase({ ...entitlement, user_id: 'u2' }), null);
+  orderStore.revokePurchase(firstOrder.id);
+  assert.equal(orderStore.hasPurchase(entitlement), false);
+  assert.equal(orderStore.hasPurchase({ ...entitlement, order_id: secondOrder.id }), true);
+});
+
+test('compatibility Toss confirmation opens the specific order and preserves the paid pair', async t => {
+  const f = await paymentFixture(t);
+  const purchase = { product_id: 'compatibility_master', terms_accepted: true };
+  assert.equal((await post(f.origin, '/api/payments/orders', purchase)).status, 400);
+  const withPair = { ...purchase, compatibility_profile: compatibilityProfile };
+  const created = await post(f.origin, '/api/payments/orders', withPair);
+  const { orderId } = created.data;
+  assert.equal(created.data.amount.value, 19800);
+  assert.equal((await post(f.origin, '/api/payments/orders', withPair)).data.orderId, orderId);
+  const args = { orderId, paymentKey: 'pair-example', amount: 19800 };
+  const result = await post(f.origin, '/api/payments/confirm', args);
+  assert.equal(result.status, 200);
+  assert.equal(result.data.accessUrl, `/compatibility.html?product=compatibility_master&order_id=${orderId}`);
+  assert.equal((await post(f.origin, '/api/payments/confirm', args)).data.accessUrl, result.data.accessUrl);
+  const entry = f.orderStore.getPurchase({ user_id: 'u1', product_id: 'compatibility_master', order_id: orderId });
+  assert.deepEqual(entry.compatibility_profile, compatibilityProfile);
+});
 
 test('live payment verifies amount and ownership; activation is idempotent', async t => {
   const f = await paymentFixture(t);

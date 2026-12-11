@@ -1,5 +1,7 @@
 const fs = require("fs");
 const path = require("path");
+const { createHash } = require("node:crypto");
+const { lunarToSolar } = require("manseryeok");
 
 const ORDER_STATUS = {
   WAITING: "\uc785\uae08\ub300\uae30",
@@ -40,6 +42,30 @@ const PRODUCTS = {
     amount: 2900,
     accessUrl: "/index.html#compatibility-paid",
   },
+  compatibility_connection: {
+    id: "compatibility_connection",
+    name: "운명의 연결고리",
+    type: "report",
+    amount: 1900,
+    accessUrl: "/compatibility.html?product=compatibility_connection",
+    requiresCompatibilityProfile: true,
+  },
+  compatibility_master: {
+    id: "compatibility_master",
+    name: "마스터 궁합북",
+    type: "report",
+    amount: 19800,
+    accessUrl: "/compatibility.html?product=compatibility_master",
+    requiresCompatibilityProfile: true,
+  },
+  compatibility_union: {
+    id: "compatibility_union",
+    name: "운명 공동체",
+    type: "report",
+    amount: 49800,
+    accessUrl: "/compatibility.html?product=compatibility_union",
+    requiresCompatibilityProfile: true,
+  },
   saju_lecture: {
     id: "saju_lecture",
     name: "\uc0ac\uc8fc\uc804\uc7c1 \uac15\uc758",
@@ -48,6 +74,62 @@ const PRODUCTS = {
     accessUrl: "/lecture.html",
   },
 };
+
+const COMPATIBILITY_PRODUCT_IDS = Object.freeze(Object.values(PRODUCTS)
+  .filter(product => product.requiresCompatibilityProfile)
+  .map(product => product.id));
+const COMPATIBILITY_RELATIONSHIP_TYPES = Object.freeze([
+  "연애 궁합", "결혼 궁합", "재회 궁합", "사업 궁합", "가족 궁합", "인간관계 궁합",
+]);
+
+function makeError(message, status, extra = {}) {
+  const error = new Error(message);
+  error.status = status;
+  Object.assign(error, extra);
+  return error;
+}
+
+function normalizeCompatibilityProfile(profile) {
+  if (!profile || !Array.isArray(profile.people) || profile.people.length !== 2 ||
+      !COMPATIBILITY_RELATIONSHIP_TYPES.includes(profile.relationshipType)) {
+    throw makeError("두 사람의 출생정보와 궁합 유형을 확인해주세요.", 400);
+  }
+
+  const people = profile.people.map((person, index) => {
+    const { name, birth, time, gender, calendarType } = person || {};
+    const displayName = typeof name === "string" ? name.trim().normalize() : "";
+    const label = index === 0 ? "첫 번째 사람" : "두 번째 사람";
+    if (!displayName || displayName.length > 30 || /\p{Cc}/u.test(displayName) ||
+        typeof birth !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birth) ||
+        typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time) ||
+        !["male", "female", "unspecified"].includes(gender) || !["solar", "lunar"].includes(calendarType)) {
+      throw makeError(`${label}의 출생정보를 확인해주세요.`, 400);
+    }
+
+    const [year, month, day] = birth.split("-").map(Number);
+    const dateError = () => makeError(`${label}의 달력과 생년월일을 확인해주세요.`, 400);
+    if (year < 1900 || year > 2099 || month < 1 || month > 12 || day < 1) throw dateError();
+    if (calendarType === "lunar") {
+      try {
+        lunarToSolar(year, month, day, false);
+      } catch {
+        throw dateError();
+      }
+    } else if (day > new Date(Date.UTC(year, month, 0)).getUTCDate()) {
+      throw dateError();
+    }
+
+    return { name: displayName, birth, time, gender, calendarType };
+  });
+
+  return { people, relationshipType: profile.relationshipType };
+}
+
+function compatibilityProfileKey(profile) {
+  const people = profile.people.map(({ name, birth, time, gender, calendarType }) =>
+    JSON.stringify([name.toLowerCase(), birth, time, gender, calendarType])).sort();
+  return createHash("sha256").update(JSON.stringify([profile.relationshipType, people])).digest("hex");
+}
 
 function createOrderStore(baseDir) {
   const dataDir = process.env.SAJUWAR_DATA_DIR || path.join(baseDir, "data");
@@ -106,19 +188,16 @@ function createOrderStore(baseDir) {
     };
   }
 
-  function makeError(message, status, extra = {}) {
-    const error = new Error(message);
-    error.status = status;
-    Object.assign(error, extra);
-    return error;
-  }
-
   const multiReport = id => ["premium_report","premium_ai_report","master_intelligence_report"].includes(id);
-  function findDuplicateOrder({user_id, product_id, profile}) {
+  function findDuplicateOrder({user_id, product_id, profile, compatibilityProfile}) {
     const key = profile ? reportProfileKey(profile) : "";
+    const pairKey = COMPATIBILITY_PRODUCT_IDS.includes(product_id)
+      ? compatibilityProfileKey(normalizeCompatibilityProfile(compatibilityProfile))
+      : null;
     const purchases = listPurchases();
     return listOrders().find(o => {
       if(o.user_id !== user_id || o.product_id !== product_id || o.status === ORDER_STATUS.CANCELED) return false;
+      if (pairKey) return o.compatibility_profile_key === pairKey;
       if(!multiReport(product_id)) return true;
       const existing = purchases.find(p => p.order_id === o.id);
       const assigned = existing?.report_profile || o.report_profile;
@@ -126,8 +205,8 @@ function createOrderStore(baseDir) {
     }) || null;
   }
   function createBankTransferOrder(payload = {}) {
+    if (typeof payload.product_id !== "string" || !Object.hasOwn(PRODUCTS, payload.product_id)) throw makeError("Invalid product id", 400);
     const product = PRODUCTS[payload.product_id];
-    if (!product) throw makeError("Invalid product id", 400);
 
     const user = normalizeUser(payload);
     if (!user.user_id || !user.name || !user.email || !user.phone) {
@@ -139,7 +218,10 @@ function createOrderStore(baseDir) {
 
     const profile = multiReport(product.id) ? normalizeReportProfile(payload.report_profile || {}) : null;
     if (profile && (!profile.name || !/^\d{4}-\d{2}-\d{2}$/.test(profile.birth) || !/^\d{2}:\d{2}$/.test(profile.time) || !["male","female"].includes(profile.gender) || !["solar","lunar"].includes(profile.calendarType))) throw makeError("분석 대상의 출생정보를 입력해주세요.",400);
-    const duplicate = findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile});
+    const compatibilityProfile = product.requiresCompatibilityProfile
+      ? normalizeCompatibilityProfile(payload.compatibility_profile)
+      : null;
+    const duplicate = findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile,compatibilityProfile});
     if (duplicate) {
       throw makeError(
         duplicate.status === ORDER_STATUS.CONFIRMED
@@ -166,6 +248,10 @@ function createOrderStore(baseDir) {
       depositor_name: String(payload.depositor_name || user.name).trim(),
       application: String(payload.application || "").trim(),
       ...(profile ? {report_profile:profile} : {}),
+      ...(compatibilityProfile ? {
+        compatibility_profile: compatibilityProfile,
+        compatibility_profile_key: compatibilityProfileKey(compatibilityProfile),
+      } : {}),
       status: ORDER_STATUS.WAITING,
       ordered_at: new Date().toISOString(),
       deposit_marked_at: null,
@@ -217,8 +303,9 @@ function createOrderStore(baseDir) {
     }));
 
     const purchases = readJson(purchasesPath);
+    const boundToOrder = multiReport(order.product_id) || COMPATIBILITY_PRODUCT_IDS.includes(order.product_id);
     const existingIndex = purchases.findIndex(
-      (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id && (multiReport(order.product_id) ? purchase.order_id === order.id : true)
+      (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id && (!boundToOrder || purchase.order_id === order.id)
     );
     const purchase = {
       ...(existingIndex >= 0 ? purchases[existingIndex] : {}),
@@ -230,6 +317,10 @@ function createOrderStore(baseDir) {
       order_id: existingIndex >= 0 ? purchases[existingIndex].order_id : order.id,
       activated_at: existingIndex >= 0 ? purchases[existingIndex].activated_at : activatedAt,
       ...(existingIndex < 0 && order.report_profile ? {report_profile:order.report_profile,report_profile_key:reportProfileKey(order.report_profile)} : {}),
+      ...(existingIndex < 0 && order.compatibility_profile ? {
+        compatibility_profile: order.compatibility_profile,
+        compatibility_profile_key: order.compatibility_profile_key,
+      } : {}),
     };
 
     if (existingIndex >= 0) purchases[existingIndex] = purchase;
@@ -407,12 +498,13 @@ function createOrderStore(baseDir) {
     });
   }
 
-  function hasPurchase({ email, phone, user_id, product_id }) {
+  function hasPurchase({ email, phone, user_id, product_id, order_id }) {
     const orders = findUserOrders({ email, phone, user_id });
     const purchases = listPurchases();
     return orders.some((order) => {
       return (
         order.product_id === product_id &&
+        (!order_id || order.id === order_id) &&
         order.status === ORDER_STATUS.CONFIRMED &&
         purchases.some(
           (purchase) =>
@@ -451,5 +543,9 @@ module.exports = {
   ORDER_STATUS,
   PAYMENT_METHOD,
   PRODUCTS,
+  COMPATIBILITY_PRODUCT_IDS,
+  COMPATIBILITY_RELATIONSHIP_TYPES,
+  normalizeCompatibilityProfile,
+  compatibilityProfileKey,
   createOrderStore,
 };

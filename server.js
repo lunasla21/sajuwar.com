@@ -8,7 +8,9 @@ const OpenAI = require("openai");
 const { Solar, Lunar } = require("lunar-javascript");
 const { calculateFourPillars, lunarToSolar } = require("manseryeok");
 const { buildAiBrainContext } = require("./dataset_loader");
-const { PRODUCTS, createOrderStore } = require("./order_store");
+const { PRODUCTS, COMPATIBILITY_PRODUCT_IDS, createOrderStore } = require("./order_store");
+const { buildCompatibilityReport } = require("./compatibility_report");
+const compatibilityRules = require("./compatibility_rules");
 const { createUserStore } = require("./user_store");
 const { createStrategyStore } = require("./strategy_store");
 const { createAnalyticsStore } = require("./analytics_store");
@@ -105,6 +107,7 @@ app.use((req, res, next) => {
   if (
     requestPath === "/review_dataset.jsonl" ||
     requestPath === "/compatibility_rules.js" ||
+    requestPath === "/compatibility_report.js" ||
     requestPath.startsWith("/data/") ||
     requestPath.startsWith("/golden_dataset/") ||
     requestPath.startsWith("/master_rules/") ||
@@ -731,13 +734,13 @@ function normalizeDateTimeParts(birth, time) {
   };
 }
 
-function makeDaewoon(eightChar, gender) {
+function makeDaewoon(eightChar, gender, maxCycles = 8) {
   try {
     const genderCode = gender === "male" ? 1 : 0;
     const yun = eightChar.getYun(genderCode);
-    const daYunList = yun.getDaYun();
+    const daYunList = yun.getDaYun(maxCycles + 1);
 
-    const list = daYunList.slice(1, 9).map((dy) => {
+    const list = daYunList.slice(1).map((dy) => {
       const startAge = dy.getStartAge();
       const startYear = dy.getStartYear();
       const ganji = dy.getGanZhi();
@@ -2309,6 +2312,19 @@ app.post("/analyze", handleAnalyze);
 app.post("/api/saju", handleAnalyze);
 app.post("/api/manse", handleManse);
 
+function calculateCompatibilityPerson(person) {
+  const { name, birth, time, gender, calendarType } = person;
+  const { year, month, day, hour, minute } = normalizeDateTimeParts(birth, time);
+  if (Number(year) < 1900 || Number(year) > 2099 || Number(month) < 1 ||
+      Number(month) > 12 || Number(day) < 1 || Number(day) > 31) throw Error("invalid date");
+  const raw = getSaju(year, month, day, hour, minute, calendarType);
+  const { eightChar, ...pillars } = raw;
+  if (!["year", "month", "day", "hour"].every(key =>
+    typeof pillars[key] === "string" && /^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(pillars[key])
+  )) throw Error("invalid pillars");
+  return { name: name.trim(), gender, pillars, eightChar };
+}
+
 // Compatibility free evidence: calculate both charts on the server, never trust client pillars.
 app.post("/api/compatibility/preview", (req,res)=>{
   res.set("Cache-Control","no-store");
@@ -2318,17 +2334,62 @@ app.post("/api/compatibility/preview", (req,res)=>{
     const people=input.map(person=>{
       const {name,birth,time,gender,calendarType}=person||{};
       if(typeof name!=="string"||!name.trim()||name.length>30||typeof birth!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(birth)||typeof time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!["male","female","unspecified"].includes(gender)||!["solar","lunar"].includes(calendarType)) throw Error("invalid input");
-      const {year,month,day,hour,minute}=normalizeDateTimeParts(birth,time);
-      if(Number(year)<1900||Number(year)>2099||Number(month)<1||Number(month)>12||Number(day)<1||Number(day)>31) throw Error("invalid date");
-      const raw=getSaju(year,month,day,hour,minute||"0",calendarType);
-      const pillars={year:raw.year,month:raw.month,day:raw.day,hour:raw.hour,solarDate:raw.solarDate};
-      if(!["year","month","day","hour"].every(k=>typeof pillars[k]==="string"&&/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(pillars[k])))throw Error("invalid pillars");
-      return {name:name.trim(),gender,pillars};
+      return calculateCompatibilityPerson({ name, birth, time, gender, calendarType });
     });
     const { relationshipType } = req.body;
-    return res.json(require("./compatibility_rules").build(people, getTenGod, { relationshipType }));
+    return res.json(compatibilityRules.build(people, getTenGod, { relationshipType }));
   } catch(error) {
     return res.status(400).json({error:"궁합 원국 계산에 실패했습니다. 출생정보를 확인해주세요."});
+  }
+});
+
+app.get("/api/compatibility/report", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const user = requireLogin(req, res);
+  if (!user) return;
+
+  const { product_id, order_id } = req.query;
+  if (typeof order_id !== "string" || !order_id || !COMPATIBILITY_PRODUCT_IDS.includes(product_id)) {
+    return res.status(400).json({ error: "조회할 궁합 상품과 주문을 선택해주세요." });
+  }
+
+  const order = orderStore.findOrder(order_id);
+  if (order?.user_id !== user.id || order.product_id !== product_id) {
+    return res.status(403).json({ error: "이 리포트의 구매권한을 확인할 수 없습니다." });
+  }
+  if (order.status === orderStore.ORDER_STATUS.WAITING) {
+    return res.status(409).json({ error: "입금 확인 후 궁합 리포트를 열 수 있습니다." });
+  }
+  if (!orderStore.hasPurchase({ user_id: user.id, product_id, order_id })) {
+    return res.status(403).json({ error: "이 리포트의 구매권한을 확인할 수 없습니다." });
+  }
+
+  const purchase = orderStore.getPurchase({ user_id: user.id, product_id, order_id });
+  if (!purchase?.compatibility_profile) {
+    return res.status(409).json({ error: "주문에 등록된 두 사람의 출생정보를 확인할 수 없습니다." });
+  }
+
+  try {
+    const { people: profiles, relationshipType } = purchase.compatibility_profile;
+    const people = profiles.map(calculateCompatibilityPerson);
+    const union = product_id === "compatibility_union";
+    const yearCount = union ? 10 : product_id === "compatibility_master" ? 5 : 0;
+    const activation = new Date(order.confirmed_at || order.ordered_at);
+    const startYear = Number(getKoreaDateParts(activation).year);
+    const years = yearCount ? makeSewoon(startYear).list.slice(0, yearCount) : [];
+    const cycles = union ? people.map(({ gender, eightChar }) => {
+      if (gender !== "unspecified") return [{ label: "", list: makeDaewoon(eightChar, gender, 14).list }];
+      return [
+        { label: "전통 남성 기준 ", list: makeDaewoon(eightChar, "male", 14).list },
+        { label: "전통 여성 기준 ", list: makeDaewoon(eightChar, "female", 14).list }
+      ];
+    }) : null;
+
+    return res.json(buildCompatibilityReport({
+      product: PRODUCTS[product_id], people, relationshipType, years, cycles, getTenGod, stemElement
+    }));
+  } catch (_) {
+    return res.status(500).json({ error: "궁합 리포트를 불러오지 못했습니다. 잠시 후 다시 시도해주세요." });
   }
 });
 

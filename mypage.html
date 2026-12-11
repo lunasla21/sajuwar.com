@@ -102,6 +102,7 @@
     function paymentMethodLabel(method) { return method === "bank_transfer" ? "무통장입금" : method === "toss" ? "카드·간편결제" : method; }
     function accessUrl(order) {
       if (order.product_id === "compatibility_report") return "/index.html#compatibility-paid";
+      if (order.compatibility_profile) return `/compatibility.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}`;
       if (order.product_type === "lecture") return `/lecture.html?token=${encodeURIComponent(authToken)}`;
       return `/report-view.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}`;
     }
@@ -148,7 +149,7 @@
       document.getElementById("empty").style.display = orders.length ? "none" : "block";
       document.getElementById("ordersBody").innerHTML = orders.map((order) => `
         <tr>
-          <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}</td>
+          <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}${order.compatibility_profile ? `<br><small>${order.compatibility_profile.people.map(person => escapeHtml(person.name)).join(" × ")} · ${escapeHtml(order.compatibility_profile.relationshipType)}</small>` : ""}</td>
           <td>${escapeHtml(order.id)}</td>
           <td>${paymentMethodLabel(order.payment_method)}</td>
           <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>
