@@ -38,19 +38,27 @@ const RULES = [
 [35,"보호 글자와 그 글자를 제약하는 글자 연결"],
 [36,"배우자성·자녀성의 상호작용"],
 [37,"본인·배우자·자녀 관점을 분리"],
-[38,"투간과 지장간의 역할 구분"]
+[38,"투간과 지장간의 역할 구분"],
+[39,"육합과 형이 겹치면 끌림과 가까워진 뒤의 조율을 함께 검토"],
+[40,"연지와 일지의 충이 배우자성의 지장간 자리와 겹치면 관계의 생활 리듬과 정착 조건을 검토"],
+[41,"연간·월간에 배우자성이 드러나고 두 지지가 형이면 관계 선택과 정착의 기준을 검토"],
+[42,"여성 일지의 지장간에서 식상이 관성을 극하면 가족 계획과 역할 분담을 검토"]
 ];
 const S="甲乙丙丁戊己庚辛壬癸", B="子丑寅卯辰巳午未申酉戌亥";
 const E=["목","화","토","금","수"];
 const H={子:"癸",丑:"己癸辛",寅:"甲丙戊",卯:"乙",辰:"戊乙癸",巳:"丙戊庚",午:"丁己",未:"己丁乙",申:"庚壬戊",酉:"辛",戌:"戊辛丁",亥:"壬甲"};
 const BE={子:"수",丑:"토",寅:"목",卯:"목",辰:"토",巳:"화",午:"화",未:"토",申:"금",酉:"금",戌:"토",亥:"수"};
+const WEALTH_GODS = ["정재", "편재"];
+const OFFICER_GODS = ["정관", "편관"];
+const EXPRESSION_GODS = ["식신", "상관"];
+const ROMANTIC_RELATIONSHIPS = ["연애 궁합", "결혼 궁합", "재회 궁합"];
 const pairs=(a,b,ls)=>ls.some(p=>p.includes(a)&&p.includes(b)&&a!==b);
 const stemJoin=(a,b)=>pairs(a,b,["甲己","乙庚","丙辛","丁壬","戊癸"]);
 const branchJoin=(a,b)=>pairs(a,b,["子丑","寅亥","卯戌","辰酉","巳申","午未"]);
 function branchLinks(a,b){let out=[];if(branchJoin(a,b))out.push("육합");if(pairs(a,b,["子午","丑未","寅申","卯酉","辰戌","巳亥"]))out.push("충");if(pairs(a,b,["子卯","寅巳","巳申","寅申","丑戌","戌未","丑未"])||(a===b&&"辰午酉亥".includes(a)))out.push("형");if(pairs(a,b,["子酉","丑辰","寅亥","卯午","巳申","未戌"]))out.push("파");if(pairs(a,b,["子未","丑午","寅巳","卯辰","申亥","酉戌"]))out.push("해");return out;}
 function triads(bs){return [["申子辰","수"],["亥卯未","목"],["寅午戌","화"],["巳酉丑","금"]].filter(([x])=>[...x].every(b=>bs.includes(b))).map(([letters,element])=>({letters,element,note:"완전 삼합 성립, 실제 합화 여부는 월령 등 별도 검토"}));}
-function evidence(person,getTenGod){
- const p=person.pillars, day=p.day[0], keys=["year","month","day","hour"], spouse=person.gender==="male"?["정재","편재"]:person.gender==="female"?["정관","편관"]:[];
+function evidence(person,getTenGod,includeCaseDetails){
+ const p=person.pillars, day=p.day[0], keys=["year","month","day","hour"], spouse=person.gender==="male"?WEALTH_GODS:person.gender==="female"?OFFICER_GODS:[];
  const rows=keys.map(k=>({position:k,ganji:p[k],stem:p[k][0],branch:p[k][1],stemGod:k==="day"?"일간":getTenGod(day,p[k][0]),hidden:[...(H[p[k][1]]||"")].map(stem=>({stem,god:getTenGod(day,stem)}))}));
  const visible=rows.filter(r=>spouse.includes(r.stemGod)).map(r=>({position:r.position,stem:r.stem,god:r.stemGod,dayStemJoin:stemJoin(day,r.stem)}));
  const hidden=rows.flatMap(r=>r.hidden.filter(h=>spouse.includes(h.god)).map(h=>({...h,position:r.position,dayStemJoin:stemJoin(day,h.stem)})));
@@ -63,7 +71,81 @@ function evidence(person,getTenGod){
  add("배우자궁의 온도",mb+"월("+season+")의 환경과 일지 "+p.day[1]+"("+BE[p.day[1]]+")를 함께 봅니다. 조후의 최종 적합성은 원국 전체의 뿌리와 투간, 생극 관계를 검토해야 합니다.",[4,29,34]);
  if(day==="乙"&&mb==="酉"){add("가을꽃의 전장","유월 을목은 가을꽃의 물상으로 봅니다. "+(p.day[1]==="丑"?"축토 배우자궁의 냉습한 환경과 ":"")+"금의 압력, 목의 뿌리, 화의 온기를 함께 확인합니다.",[31,32,34]);}
  if(p.year==="癸卯"&&p.month==="辛酉"&&p.day==="乙丑"&&p.hour==="丁亥"&&person.gender==="female"){add("보호와 압력의 연결","묘유충, 축토의 냉습, 정화의 금 제어, 계수의 정화 제약을 연결해 배우자와 가족 사이에서 자신의 안정감을 지키는 관점으로 해석합니다. 실제 외도나 이혼을 판정하지 않습니다.",[33,35,36,37]);}
+ if (includeCaseDetails) {
+   const [year, month, dayRow, hour] = rows;
+
+   // case_0025: the same pair of branches carries both attraction and friction.
+   const monthHourLinks = branchLinks(month.branch, hour.branch);
+   if (spouse.includes(hour.stemGod) && monthHourLinks.includes("육합") && monthHourLinks.includes("형")) {
+     add("끌림과 관계 유지",
+       `시간에 배우자성 ${hour.stem}(${hour.stemGod})가 드러나고 월지 ${month.branch}와 시지 ${hour.branch}에 ${monthHourLinks.join("·")}가 함께 있습니다. 처음 마음이 끌렸던 점과 가까워진 뒤 반복해서 부딪치는 점을 각각 떠올려 보세요. 의견이 다를 때 서로 어떻게 조율하는지 살피면 관계를 이어갈 기준이 더 분명해집니다.`, [39]);
+   }
+
+   // cases 0068 and 0076: the star can be in either of the branches in the clash.
+   const affectedSpouseStars = hidden.filter(({ position }) => position === "year" || position === "day");
+   if (affectedSpouseStars.length && branchLinks(year.branch, dayRow.branch).includes("충")) {
+     const placements = affectedSpouseStars.map(({ position, stem, god }) =>
+       `${position === "year" ? "연지" : "일지"} 속 ${stem}(${god})`);
+     const expression = EXPRESSION_GODS.includes(hour.stemGod)
+       ? ` 시간의 ${hour.stem}(${hour.stemGod})를 참고해 각자의 일과 관심사를 이어갈 시간도 함께 논의해 보세요.`
+       : "";
+     add("함께 지내는 속도와 생활 리듬",
+       `연지 ${year.branch}와 배우자궁인 일지 ${dayRow.branch}가 충을 이루고, 그 지장간에 ${placements.join("·")}가 있습니다. 만나는 빈도, 혼자 쉬는 시간, 함께 사는 계획에서 서로 원하는 속도가 어떤지 확인해 보세요.${expression}`, [40]);
+   }
+
+   // case_0074: check the branches underneath the two visible spouse stars.
+   if (spouse.includes(year.stemGod) && spouse.includes(month.stemGod) &&
+       branchLinks(year.branch, month.branch).includes("형")) {
+     add("관계를 선택할 때의 기준",
+       `연간 ${year.stem}(${year.stemGod})와 월간 ${month.stem}(${month.stemGod})에 배우자성이 드러나고, 아래의 연지 ${year.branch}와 월지 ${month.branch}에 형이 있습니다. 처음 중요하게 본 조건, 함께 지낼 때의 편안함, 의견이 다를 때의 대화를 나눠 살펴보세요.`, [41]);
+   }
+
+   // case_0036: the female spouse indicator and a controlling expression star share the day branch.
+   if (person.gender === "female") {
+     const partnerStars = dayRow.hidden.filter(({ god }) => spouse.includes(god));
+     const expressionStars = dayRow.hidden.filter(({ god }) => EXPRESSION_GODS.includes(god));
+     const tension = expressionStars.flatMap(expression => partnerStars
+       .filter(partner => WEALTH_GODS.includes(getTenGod(expression.stem, partner.stem)))
+       .map(partner => `${expression.stem}(${expression.god})가 ${partner.stem}(${partner.god})를 극하는 관계`));
+     if (tension.length) {
+       add("가족 계획과 돌봄 분담",
+         `배우자궁인 일지 ${dayRow.branch}의 지장간에서 ${tension.join("·")}가 확인됩니다. 가족이나 자녀 계획이 두 사람의 고민이라면, 일상에서 누가 어떤 돌봄을 맡을지와 각자 필요한 지원을 구체적으로 이야기해 보세요.`, [42]);
+     }
+   }
+ }
  return {name:person.name,gender:person.gender,pillars:p,season,rows,visible,hidden,dayHour,monthDay,triads:triads(rows.map(r=>r.branch)),details};
 }
-function build(people,getTenGod){const a=evidence(people[0],getTenGod),b=evidence(people[1],getTenGod);const x=a.pillars.day,y=b.pillars.day;const sj=stemJoin(x[0],y[0]),bj=branchJoin(x[1],y[1]);return {version:"1.0",people:[a,b],cross:{stemJoin:sj,branchJoin:bj,dayLinks:branchLinks(x[1],y[1]),intimacy:sj||bj?"두 사람의 일간 또는 일지에 합이 있어 전통 관법상 친밀감과 끌림의 상징으로 해석합니다. 실제 성적 만족이나 동의를 판단할 수는 없습니다.":"일간 천간합과 일지 육합은 직접 확인되지 않습니다. 친밀감의 좋고 나쁨을 이것만으로 판단하지 않습니다."},notice:"전통 명리학적 참고 해석이며 실제 관계, 건강, 임신, 재물 또는 미래 사건을 확정하지 않습니다."};}
+function build(people, getTenGod, { relationshipType } = {}) {
+  const includeCaseDetails = relationshipType === undefined || ROMANTIC_RELATIONSHIPS.includes(relationshipType);
+  const [a, b] = people.map(person => evidence(person, getTenGod, includeCaseDetails));
+  const [stemA, branchA] = a.pillars.day;
+  const [stemB, branchB] = b.pillars.day;
+  const dayLinks = branchLinks(branchA, branchB);
+  const sj = stemJoin(stemA, stemB);
+  const bj = dayLinks.includes("육합");
+  const details = [];
+
+  if (includeCaseDetails && bj && dayLinks.includes("형")) {
+    details.push({
+      title: "끌림과 갈등이 겹치는 지점",
+      body: `두 사람의 일지 ${branchA}와 ${branchB}에는 ${dayLinks.join("·")}가 함께 있습니다. 서로 가까워지게 하는 점과 가까워질수록 맞춰야 할 생활 습관을 각각 확인해 보세요.`,
+      ids: [39]
+    });
+  }
+
+  return {
+    version: "1.1",
+    people: [a, b],
+    cross: {
+      stemJoin: sj,
+      branchJoin: bj,
+      dayLinks,
+      details,
+      intimacy: sj || bj
+        ? "두 사람의 일간 또는 일지에 합이 있어 전통 관법상 친밀감과 끌림의 상징으로 해석합니다. 실제 성적 만족이나 동의를 판단할 수는 없습니다."
+        : "일간 천간합과 일지 육합은 직접 확인되지 않습니다. 친밀감의 좋고 나쁨을 이것만으로 판단하지 않습니다."
+    },
+    notice: "전통 명리학적 참고 해석이며 실제 관계, 건강, 임신, 재물 또는 미래 사건을 확정하지 않습니다."
+  };
+}
 module.exports={RULES,build,branchLinks,stemJoin,branchJoin,triads};

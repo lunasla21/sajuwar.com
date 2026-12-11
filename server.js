@@ -104,6 +104,7 @@ app.use((req, res, next) => {
   catch { return res.status(400).send("Invalid path"); }
   if (
     requestPath === "/review_dataset.jsonl" ||
+    requestPath === "/compatibility_rules.js" ||
     requestPath.startsWith("/data/") ||
     requestPath.startsWith("/golden_dataset/") ||
     requestPath.startsWith("/master_rules/") ||
@@ -2324,7 +2325,8 @@ app.post("/api/compatibility/preview", (req,res)=>{
       if(!["year","month","day","hour"].every(k=>typeof pillars[k]==="string"&&/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(pillars[k])))throw Error("invalid pillars");
       return {name:name.trim(),gender,pillars};
     });
-    return res.json(require("./compatibility_rules").build(people,getTenGod));
+    const { relationshipType } = req.body;
+    return res.json(require("./compatibility_rules").build(people, getTenGod, { relationshipType }));
   } catch(error) {
     return res.status(400).json({error:"궁합 원국 계산에 실패했습니다. 출생정보를 확인해주세요."});
   }
