@@ -2308,6 +2308,29 @@ app.post("/analyze", handleAnalyze);
 app.post("/api/saju", handleAnalyze);
 app.post("/api/manse", handleManse);
 
+// Compatibility free evidence: calculate both charts on the server, never trust client pillars.
+app.post("/api/compatibility/preview", (req,res)=>{
+  res.set("Cache-Control","no-store");
+  try {
+    const input=req.body?.people;
+    if(!Array.isArray(input)||input.length!==2) return res.status(400).json({error:"두 사람의 출생정보를 입력해주세요."});
+    const people=input.map(person=>{
+      const {name,birth,time,gender,calendarType}=person||{};
+      if(typeof name!=="string"||!name.trim()||name.length>30||typeof birth!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(birth)||typeof time!=="string"||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)||!["male","female","unspecified"].includes(gender)||!["solar","lunar"].includes(calendarType)) throw Error("invalid input");
+      const {year,month,day,hour,minute}=normalizeDateTimeParts(birth,time);
+      if(Number(year)<1900||Number(year)>2099||Number(month)<1||Number(month)>12||Number(day)<1||Number(day)>31) throw Error("invalid date");
+      const raw=getSaju(year,month,day,hour,minute||"0",calendarType);
+      const pillars={year:raw.year,month:raw.month,day:raw.day,hour:raw.hour,solarDate:raw.solarDate};
+      if(!["year","month","day","hour"].every(k=>typeof pillars[k]==="string"&&/^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$/.test(pillars[k])))throw Error("invalid pillars");
+      return {name:name.trim(),gender,pillars};
+    });
+    return res.json(require("./compatibility_rules").build(people,getTenGod));
+  } catch(error) {
+    return res.status(400).json({error:"궁합 원국 계산에 실패했습니다. 출생정보를 확인해주세요."});
+  }
+});
+
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`사주전쟁 서버 실행 중: http://localhost:${PORT}`);
