@@ -14,6 +14,9 @@ const PAYMENT_METHOD = {
 };
 
 const PRODUCTS = {
+pet_basic:{"id":"pet_basic","name":"댕댕이 운명 분석","type":"pet_report","amount":1000,"accessUrl":"/pet-saju.html?product=pet_basic"},
+pet_bond:{"id":"pet_bond","name":"너와 나의 반려견 인연 궁합","type":"pet_report","amount":4900,"accessUrl":"/pet-saju.html?product=pet_bond"},
+pet_master:{"id":"pet_master","name":"마스터 펫 전장북 (기본 캐릭터 PDF)","type":"pet_report","amount":9900,"accessUrl":"/pet-saju.html?product=pet_master"},
   premium_report: {
     id: "premium_report",
     name: "1,000원 사주 · 내 사주 전장 열기",
@@ -131,6 +134,8 @@ function compatibilityProfileKey(profile) {
   return createHash("sha256").update(JSON.stringify([profile.relationshipType, people])).digest("hex");
 }
 
+function normalizePetProfile(p={},productId="pet_basic"){const name=String(p.name||"").trim().slice(0,40),birth=String(p.birth||""),time=String(p.time||""),owner=String(p.owner||"");const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s&&s>="1900-01-01"&&s<=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});if(!name||!validDate(birth)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(owner&&!validDate(owner))||(productId==="pet_bond"&&!owner))throw makeError("반려견 및 보호자의 출생정보를 확인해주세요.",400);return {name,birth,time:p.unknown===true?"":time,unknown:p.unknown===true,owner,breed:String(p.breed||"").slice(0,50)};}
+function petKey(p){return createHash("sha256").update(JSON.stringify([p.name,p.birth,p.time,p.unknown,p.owner])).digest("hex");}
 function createOrderStore(baseDir) {
   const dataDir = process.env.SAJUWAR_DATA_DIR || path.join(baseDir, "data");
   const ordersPath = path.join(dataDir, "orders.json");
@@ -221,7 +226,8 @@ function createOrderStore(baseDir) {
     const compatibilityProfile = product.requiresCompatibilityProfile
       ? normalizeCompatibilityProfile(payload.compatibility_profile)
       : null;
-    const duplicate = findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile,compatibilityProfile});
+    const petProfile=product.type==="pet_report"?normalizePetProfile(payload.pet_profile,product.id):null;
+    const duplicate=petProfile?listOrders().find(x=>x.user_id===user.user_id&&x.product_id===product.id&&x.status!==ORDER_STATUS.CANCELED&&x.pet_profile_key===petKey(petProfile)):findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile,compatibilityProfile});
     if (duplicate) {
       throw makeError(
         duplicate.status === ORDER_STATUS.CONFIRMED
@@ -248,6 +254,7 @@ function createOrderStore(baseDir) {
       depositor_name: String(payload.depositor_name || user.name).trim(),
       application: String(payload.application || "").trim(),
       ...(profile ? {report_profile:profile} : {}),
+      ...(petProfile?{pet_profile:petProfile,pet_profile_key:petKey(petProfile)}:{}),
       ...(compatibilityProfile ? {
         compatibility_profile: compatibilityProfile,
         compatibility_profile_key: compatibilityProfileKey(compatibilityProfile),
@@ -303,7 +310,7 @@ function createOrderStore(baseDir) {
     }));
 
     const purchases = readJson(purchasesPath);
-    const boundToOrder = multiReport(order.product_id) || COMPATIBILITY_PRODUCT_IDS.includes(order.product_id);
+    const boundToOrder = multiReport(order.product_id) || COMPATIBILITY_PRODUCT_IDS.includes(order.product_id) || PRODUCTS[order.product_id]?.type==='pet_report';
     const existingIndex = purchases.findIndex(
       (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id && (!boundToOrder || purchase.order_id === order.id)
     );
@@ -316,6 +323,7 @@ function createOrderStore(baseDir) {
       product_type: order.product_type,
       order_id: existingIndex >= 0 ? purchases[existingIndex].order_id : order.id,
       activated_at: existingIndex >= 0 ? purchases[existingIndex].activated_at : activatedAt,
+      ...(order.pet_profile?{pet_profile:order.pet_profile,pet_profile_key:order.pet_profile_key}:{}),
       ...(existingIndex < 0 && order.report_profile ? {report_profile:order.report_profile,report_profile_key:reportProfileKey(order.report_profile)} : {}),
       ...(existingIndex < 0 && order.compatibility_profile ? {
         compatibility_profile: order.compatibility_profile,
