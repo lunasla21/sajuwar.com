@@ -14,9 +14,9 @@ const PAYMENT_METHOD = {
 };
 
 const PRODUCTS = {
-pet_basic:{"id":"pet_basic","name":"댕댕이 운명 분석","type":"pet_report","amount":1000,"accessUrl":"/pet-saju.html?product=pet_basic"},
-pet_bond:{"id":"pet_bond","name":"너와 나의 반려견 인연 궁합","type":"pet_report","amount":4900,"accessUrl":"/pet-saju.html?product=pet_bond"},
-pet_master:{"id":"pet_master","name":"마스터 펫 전장북 (기본 캐릭터 PDF)","type":"pet_report","amount":9900,"accessUrl":"/pet-saju.html?product=pet_master"},
+pet_basic:{"id":"pet_basic","name":"우리 강아지 속마음 사주","type":"pet_report","amount":1000,"accessUrl":"/pet-saju.html?product=pet_basic"},
+pet_bond:{"id":"pet_bond","name":"우리 강아지 견생 사용설명서","type":"pet_report","amount":4500,"accessUrl":"/pet-saju.html?product=pet_bond"},
+pet_master:{"id":"pet_master","name":"견생 마스터북 : 너와 나의 운명","type":"pet_report","amount":9900,"accessUrl":"/pet-saju.html?product=pet_master"},
   premium_report: {
     id: "premium_report",
     name: "1,000원 사주 · 내 사주 전장 열기",
@@ -134,7 +134,7 @@ function compatibilityProfileKey(profile) {
   return createHash("sha256").update(JSON.stringify([profile.relationshipType, people])).digest("hex");
 }
 
-function normalizePetProfile(p={},productId="pet_basic"){const name=String(p.name||"").trim().slice(0,40),birth=String(p.birth||""),time=String(p.time||""),owner=String(p.owner||"");const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s&&s>="1900-01-01"&&s<=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});if(!name||!validDate(birth)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(owner&&!validDate(owner))||(productId==="pet_bond"&&!owner))throw makeError("반려견 및 보호자의 출생정보를 확인해주세요.",400);return {name,birth,time:p.unknown===true?"":time,unknown:p.unknown===true,owner,breed:String(p.breed||"").slice(0,50)};}
+function normalizePetProfile(p={},productId="pet_basic"){const name=String(p.name||"").trim().slice(0,40),birth=String(p.birth||""),time=String(p.time||""),owner=String(p.owner||"");const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s&&s>="1900-01-01"&&s<=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});if(!name||!validDate(birth)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(owner&&!validDate(owner)))throw makeError("반려견 및 보호자의 출생정보를 확인해주세요.",400);return {name,birth,time:p.unknown===true?"":time,unknown:p.unknown===true,owner,breed:String(p.breed||"").slice(0,50),sex:["수컷","암컷"].includes(p.sex)?p.sex:"모름",bond:String(p.bond||"").slice(0,80),learn:String(p.learn||"").slice(0,80),toilet:String(p.toilet||"").slice(0,80),walk:String(p.walk||"").slice(0,80)};}
 function petKey(p){return createHash("sha256").update(JSON.stringify([p.name,p.birth,p.time,p.unknown,p.owner])).digest("hex");}
 function createOrderStore(baseDir) {
   const dataDir = process.env.SAJUWAR_DATA_DIR || path.join(baseDir, "data");
