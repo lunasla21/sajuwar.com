@@ -996,6 +996,42 @@ async function handleAnalyze(req, res) {
     if (!paidReport && !developerPreview) {
       res.set("Cache-Control", "no-store");
       const preview = require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list });
+      // Free report v3: preserve paid flows and use only computed chart facts.
+      const dossier = preview.preview?.dossier;
+      if (dossier && dossier.cards.length >= 5) {
+        const ds = pillars.day[0], mb = pillars.month[1];
+        const keys = timeUnknown ? ["year","month","day"] : ["year","month","day","hour"];
+        const names = {year:"년주",month:"월주",day:"일주",hour:"시주"};
+        const seasonContext = {寅:"초봄의 성장과 남은 추위",卯:"봄의 활발한 성장",辰:"늦봄의 습한 토양과 전환",巳:"초여름의 열기 상승",午:"한여름의 강한 열기",未:"늦여름의 열기와 건조한 토양",申:"초가을의 서늘함과 금 기운",酉:"가을의 수렴과 건조함",戌:"늦가을의 건조한 토양과 냉기",亥:"초겨울의 냉기와 물 기운",子:"한겨울의 냉기",丑:"늦겨울의 차가운 토양"};
+        const topics = {비견:"자기 기준과 독립",겁재:"경쟁과 공동 자원",식신:"기술과 꾸준한 생산",상관:"표현과 개선",편재:"외부 거래와 기회",정재:"수입 관리와 축적",편관:"압박과 도전",정관:"책임과 규칙",편인:"전문 지식과 관찰",정인:"학습과 지원"};
+        const places = {year:"가족 배경과 넓은 환경",month:"사회생활과 일의 환경",day:"가까운 관계와 생활 기반",hour:"장기 계획과 결과"};
+        const pairs = [["子","午","충"],["丑","未","충"],["寅","申","충"],["卯","酉","충"],["辰","戌","충"],["巳","亥","충"],["子","丑","육합"],["寅","亥","육합"],["卯","戌","육합"],["辰","酉","육합"],["巳","申","육합"],["午","未","육합"]];
+        const rows = keys.map(k=>({k,s:pillars[k][0],b:pillars[k][1]}));
+        const links = [];
+        for (let i=0;i<rows.length;i++) for(let j=i+1;j<rows.length;j++){
+          const a=rows[i],b=rows[j];
+          for(const [x,y,t] of pairs) if((a.b===x&&b.b===y)||(a.b===y&&b.b===x)) links.push({a,b,t,text:names[a.k]+" "+a.b+" · "+names[b.k]+" "+b.b+" "+t});
+        }
+        const currentYear=sewoon.list[0]?.year;
+        const cycle=timeUnknown?null:daewoon.list.find(d=>d.startYear<=currentYear&&d.endYear>=currentYear);
+        const nextYear=sewoon.list[1];
+        const describeLuck=(ganji)=>{
+          if(typeof ganji!=="string"||ganji.length!==2)return "";
+          const g=getTenGod(ds,ganji[0]), h=(hiddenStems[ganji[1]]||[]).map(c=>c+"("+getTenGod(ds,c)+")");
+          const matches=rows.flatMap(r=>pairs.filter(([a,b])=>(ganji[1]===a&&r.b===b)||(ganji[1]===b&&r.b===a)).map(([a,b,t])=>names[r.k]+" "+r.b+"과 "+t));
+          return ganji+"의 천간 "+ganji[0]+"은 "+g+"이며 "+(topics[g]||"원국의 상호작용")+"이 해석 주제입니다. 지지 "+ganji[1]+"의 지장간은 "+(h.join(", ")||"미확인")+"입니다. "+(matches.length?"원국과는 "+matches.join(", ")+"이 확인됩니다.":"원국과 뚜렷한 육충·육합 쌍은 확인되지 않습니다.");
+        };
+        const [terrain,weapon,item,money,relation]=dossier.cards;
+        terrain.body+=" 특히 월령은 "+(seasonContext[mb]||"계절 전환")+"을 상징합니다. 같은 일간이라도 이 환경과 통근·생조의 조건에 따라 무기의 쓰임이 달라집니다.";
+        const tension=links.filter(x=>x.t==="충");
+        const friction={label:"04 · 반복되는 어려움의 단서",title:tension.length?"서로 다른 환경이 부딪치는 지점":"힘을 쓰는 조건과 소모되는 조건",source:links.map(x=>x.text).join(" / ")||"월령·통근·천간 배치",body:tension.length?tension.map(x=>x.text+"은 "+places[x.a.k]+"과 "+places[x.b.k]+" 사이의 변화나 긴장을 읽는 전통적 단서입니다.").join(" ")+" 실제 고난을 겪었다는 뜻은 아니며, 서로 다른 역할의 요구가 겹칠 때 어디에 힘을 먼저 쓸지 점검해 보세요.":"확인된 원국에는 완성된 육충 쌍이 없습니다. 그렇다고 어려움이 없다는 뜻은 아닙니다. "+terrain.title+"이라는 환경에서 "+weapon.title+"을 언제 활용하고 언제 쉬어야 할지 구분하는 것이 중요합니다."};
+        const luck={label:"07 · 현재 대운의 전장",title:cycle?cycle.ganji+" 대운의 핵심 환경":"현재 대운 확인 범위",source:cycle?cycle.ganji+" · "+cycle.startYear+"~"+cycle.endYear+"년(연도 기준)":"출생시간 또는 대운 계산 범위",body:cycle?describeLuck(cycle.ganji)+" 이 흐름은 원국 위에 새롭게 더해지는 장기 환경입니다. 지금의 역할과 자원 배치가 이 주제와 어떻게 연결되는지 확인하세요. 대운 교체 시점은 연도 안에서도 달라질 수 있습니다.":timeUnknown?"출생시간이 없어 대운의 시작 시점을 확정하지 않습니다. 임의의 시주나 대운을 만들어 해석하지 않고 확인된 원국과 세운만 사용합니다.":"현재 연도에 해당하는 계산된 대운이 없어 임의로 정하지 않습니다."};
+        const annual={label:"08 · 다가오는 해의 변화",title:nextYear?nextYear.year+"년 "+nextYear.ganji+"의 전장":"다음 해 세운 확인",source:nextYear?nextYear.ganji+" · 서버 계산 세운":"세운 미확인",body:nextYear?describeLuck(nextYear.ganji)+(cycle?" 현재 "+cycle.ganji+" 대운과 함께 읽어야 하며 두 운의 글자만으로 구체적인 사건이나 결과를 확정하지 않습니다.":" 현재 대운을 확인할 수 없는 경우 원국과 연운의 관계만 읽습니다."):"다음 해 세운 계산값이 확인되지 않아 해석을 보류합니다."};
+        money.label="05 · 재물과 직업의 방향";relation.label="06 · 연애와 인간관계";
+        dossier.cards=[terrain,weapon,item,friction,money,relation,luck,annual];
+        preview.result=[dossier.hook,...dossier.cards.map(c=>c.title+"\n"+c.body)].join("\n\n");
+        preview.preview.generation="grounded-eight-v3";
+      }
       // Public preview: bounded AI interpretation, with deterministic chart and evidence.
       // Keep private rules server-side and never return raw instructions.
       if (client && preview.preview?.dossier && req.body?.quickPreview !== true) {
@@ -1005,7 +1041,7 @@ async function handleAnalyze(req, res) {
           const completion = await client.chat.completions.create({
             model: "gpt-4.1-mini",
             response_format: {type:"json_object"},
-            max_tokens: 5600,
+            max_tokens: 6500,
             temperature: 0.45,
             messages: [
               {role:"system",content:[
@@ -1017,7 +1053,7 @@ async function handleAnalyze(req, res) {
                 String(process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE || "").slice(0,16000),
                 getReconstructedReadingGuidance()?.slice(0,12000),
                 getPrivateRulesGuidance()?.slice(0,12000),
-                "출력 JSON: {title:string,hook:string,cards:[{title:string,body:string}],next:{title:string,body:string}}. cards는 정확히 6개이며 순서: 1 계절과 원국의 판세, 2 타고난 무기와 취약 조건, 3 실제 지장간 아이템과 쓰임, 4 재물과 직업의 구체적 방향, 5 관계·배우자궁의 해석, 6 현재 및 다음 해 세운의 핵심 변화. 각 body는 한국어 400~550자, 3개 문단으로 구성한다. 첫 문단은 원국의 실제 생극 작용과 결론, 둘째 문단은 현실에서 나타날 수 있는 구체적인 장면과 적합한 환경, 셋째 문단은 무기를 활용하는 방법과 피할 선택을 설명한다. 전체 2600~3500자 목표. source와 label은 서버가 붙인다. 제목은 고객의 원국에 어울리는 명리 해석형 제목으로 작성한다.",
+                "출력 JSON: {title:string,hook:string,cards:[{title:string,body:string}],next:{title:string,body:string}}. cards는 verifiedCards와 정확히 같은 개수와 순서를 유지한다. 8개 카드 순서: 1 계절과 원국의 판세, 2 주무기와 취약 조건, 3 지장간 아이템, 4 반복되는 어려움의 해석 단서, 5 재물과 직업, 6 연애와 관계, 7 현재 대운, 8 다음 해 세운. 각 body는 한국어 300~450자, 2~3개 문단으로 구성한다. 대운이나 세운이 확인되지 않으면 해당 카드에는 보류 이유만 쓰고 임의로 만들어내지 않는다. 첫 문단은 원국의 실제 생극 작용과 결론, 둘째 문단은 현실에서 나타날 수 있는 구체적인 장면과 적합한 환경, 셋째 문단은 무기를 활용하는 방법과 피할 선택을 설명한다. 전체 2400~3600자 목표. source와 label은 서버가 붙인다. 제목은 고객의 원국에 어울리는 명리 해석형 제목으로 작성한다.",
                 "특히 첫 장은 월지의 계절이 일간에 실제로 어떤 환경을 만드는지, 일간을 돕거나 제약하는 글자가 어디에 있는지 연결해 하나의 명확한 판세를 도출한다. 두 번째 장은 천간의 능력과 지지의 환경을 구별하고 적어도 두 글자의 상호작용을 설명한다. 세 번째 장은 실제 지장간에서 두 가지 아이템을 찾아 각각 현실적 쓰임과 발동 조건을 설명한다.",
                 "재물은 단순 재성 유무가 아니라 식상에서 재성으로 이어지는지, 관인과 자원 관리가 어떤 방식으로 작동하는지 보고 적합한 업무 환경 두 가지와 주의할 수익 방식을 제시한다. 관계는 일지와 다른 지지의 연결을 근거로 원하는 관계와 갈등을 줄이는 방법을 설명한다. 연운은 현재 대운과 올해 및 다음 해의 간지를 비교하되 시기와 사건을 확정하지 않는다.",
                 "고객에게 직접 말하는 전문 상담 문체로 작성하라. 매 문단마다 '~가능성입니다', '~살펴야 합니다'만 반복하지 말고 근거를 들어 현재 해석 범위 안에서 실질적인 결론을 제시한다. 글자 수를 채우기 위한 교과서 설명은 금지한다.",
@@ -1029,7 +1065,7 @@ async function handleAnalyze(req, res) {
           const raw = JSON.parse(completion.choices?.[0]?.message?.content || "{}");
           const validText = (v,min,max) => typeof v==="string" && v.trim().length>=min && v.length<=max;
           if (Array.isArray(raw.cards) && raw.cards.length===base.cards.length &&
-              raw.cards.every(x=>validText(x?.title,3,100)&&validText(x?.body,260,1000)) &&
+              raw.cards.every((x,i)=>validText(x?.title,3,100)&&validText(x?.body,i===6&&!timeUnknown?100:i===6?40:180,1000)) &&
               validText(raw.title,3,100) && validText(raw.hook,25,600) &&
               validText(raw.next?.title,5,120) && validText(raw.next?.body,40,600)) {
             preview.preview.dossier={...base,title:raw.title,hook:raw.hook,cards:base.cards.map((card,i)=>({...card,title:raw.cards[i].title,body:raw.cards[i].body})),next:raw.next};
