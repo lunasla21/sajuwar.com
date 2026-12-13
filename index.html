@@ -3744,7 +3744,17 @@
 #result .recon-hero p,
 #result .recon-reading p,
 #result .recon-mission p { color: #d3dbe8; }
-</style></head>
+</style><style id="sw-app-home-20261213">
+html body{background:#0d1420!important}body .app>.topbar{background:#101722;border-bottom:1px solid #303745}body .topbar .brand{color:#e5c68a}body .topbar .brand-mark{background:#1b2432;color:#e5c68a;border:1px solid #6c593a;border-radius:10px;transform:none}
+.sw-app-home{width:min(940px,calc(100% - 32px));margin:22px auto 30px;color:#f4f1ea;font-family:Pretendard,"Apple SD Gothic Neo",system-ui,sans-serif}
+.sw-app-home .sw-app-banner{display:block;width:100%;height:auto;aspect-ratio:3/1;object-fit:cover;object-position:center 45%;border-radius:18px;border:1px solid #45434a}
+.sw-app-home .sw-app-intro{background:#1b2230;border-radius:16px;padding:18px 20px;margin:12px 0 16px}.sw-app-home .sw-app-intro h1{font:800 clamp(26px,5vw,42px)/1.25 inherit;font-size:clamp(26px,5vw,42px);font-weight:800;line-height:1.25;color:#e7c88c;margin:5px 0 8px;letter-spacing:-.04em}.sw-app-home .sw-app-intro p{margin:0;color:#dfd5bf;font-size:clamp(13px,3.5vw,18px);line-height:1.5}.sw-app-home .sw-app-intro p:first-child{font-size:10px;letter-spacing:.12em;color:#bba479}
+.sw-app-home .sw-app-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sw-app-home .sw-app-card{display:block;min-width:0;overflow:hidden;border-radius:16px;border:1px solid #3b414b;background:#1b2230;color:#f4f1ea;text-decoration:none;box-shadow:none;transition:border-color .15s}.sw-app-home .sw-app-card:hover,.sw-app-home a:focus-visible{border-color:#e7c88c;outline:2px solid #e7c88c;outline-offset:2px}.sw-app-home .sw-app-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:0}.sw-app-home .sw-app-card div{padding:12px 13px 14px}.sw-app-home .sw-app-card strong{display:block;font-size:clamp(16px,3.8vw,24px);line-height:1.3;letter-spacing:-.045em;color:#f4f1ea;overflow-wrap:break-word}.sw-app-home .sw-app-card span{display:block;margin-top:5px;font-size:clamp(11px,2.9vw,15px);line-height:1.45;color:#b9bec8}
+.sw-app-home .sw-app-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #39404d;margin:22px 0 0;padding:16px 0 8px;background:#101722;border-radius:0 0 16px 16px}.sw-app-home .sw-app-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:48px;color:#e7c88c;font-size:12px;text-decoration:none}.sw-app-home .sw-app-nav svg{width:25px;height:25px}.sw-app-home .sw-app-nav span{color:#c7c9ce}.sw-app-home .sw-app-more{display:flex;justify-content:center;flex-wrap:wrap;gap:8px 16px;padding:14px 0;font-size:13px;color:#c7c9ce}.sw-app-home .sw-app-book{font-size:13px;color:#c7c9ce;padding:10px 0}.sw-app-home .sw-app-book img{display:block;width:min(100%,360px);margin:12px auto;border-radius:12px}.sw-app-home .sw-app-book summary{cursor:pointer}
+@media(max-width:480px){.sw-app-home{width:calc(100% - 28px);margin-top:14px}.sw-app-home .sw-app-grid{gap:10px}.sw-app-home .sw-app-intro{padding:15px 14px}.sw-app-home .sw-app-card div{padding:10px 9px 12px}.sw-app-home .sw-app-banner{aspect-ratio:2.5/1}}
+@media(prefers-reduced-motion:reduce){.sw-app-home *{transition:none!important}}
+</style>
+</head>
 <body>
   <div class="app" id="top">
     <header class="topbar">
@@ -3763,29 +3773,14 @@
       <button class="readability-toggle" id="readabilityToggle" type="button" aria-pressed="false">큰글씨</button>
     </header>
 
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <p class="eyebrow">01 — YOUR FIRST MISSION</p>
-        <h1 id="hero-title">FIND YOUR<br><span>WEAPON.</span></h1>
-        <p class="hero-manifesto">
-          당신에게도 무기가 있다.<br><mark>문제는 언제 꺼내야 하는가다.</mark>
-        </p>
-        <p class="lead">
-          사주는 정해진 미래가 아닙니다.<br>
-          당신이 가진 무기와 그 무기가 강해지는 시기를 분석해<br>
-          선택의 타이밍을 찾는 전략 지도입니다.
-        </p>
-        <div class="hero-actions" aria-label="주요 행동">
-          <a href="#sajuForm">무료로 나의 전쟁터 확인하기 →</a>
-          <a class="secondary-link" href="#weapon-system">SAJU WAR 알아보기 ↓</a>
-        </div>
-      </div>
-
-      <div class="hero-map" aria-label="2026 생활명리 핵심 세운 분석 신판 소개">
-        <img class="hero-poster" src="assets/hero-2026-personal.jpg" alt="쭈쌤과 생활명리 핵심 세운 분석 2026 개정증보판" />
-      </div>
-    </section>
-
+    <section class="sw-app-home" aria-labelledby="hero-title">
+<img class="sw-app-banner" src="/assets/home-war.webp?v=20261213" alt="사주전쟁관의 동양 판타지 전장" fetchpriority="high">
+<div class="sw-app-intro"><p>SAJU WAR · FIND YOUR WEAPON</p><h1 id="hero-title">사주전쟁관</h1><p>당신의 운명에는 어떤 무기가 숨겨져 있습니까?</p></div>
+<div class="sw-app-grid"><a class="sw-app-card" href="#sajuForm"><img src="/assets/home-war.webp?v=20261213" alt="" width="640" height="360"><div><strong>나의 사주전쟁</strong><span>인생의 무기와 전장 분석</span></div></a><a class="sw-app-card" href="/pet-saju.html"><img src="/assets/home-pet.webp?v=20261213" alt="" width="640" height="360"><div><strong>우리 강아지 사주</strong><span>반려견의 타고난 성향</span></div></a><a class="sw-app-card" href="/compatibility.html"><img src="/assets/home-couple.webp?v=20261213" alt="" width="640" height="360"><div><strong>운명의 궁합</strong><span>우리 둘의 인연 분석</span></div></a><a class="sw-app-card" href="#free-play"><img src="/assets/sw-premium-daily.webp?v=20261213" alt="" width="640" height="360"><div><strong>오늘의 전장</strong><span>매일 확인하는 나의 운세</span></div></a></div>
+<nav class="sw-app-nav" aria-label="빠른 메뉴"><a href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M3 10l9-7 9 7v10h-6v-6H9v6H3z'/></svg><span>홈</span></a><a href="#free-play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x='3' y='5' width='18' height='16' rx='2'/><path d='M7 3v4m10-4v4M3 10h18'/></svg><span>운세</span></a><a href="/strategy-room.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M4 3l16 16m-3-1l3-3M20 3L4 19m3-1l-3-3'/></svg><span>전장</span></a><a href="/reports.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M3 6h7l2 3h9v11H3z'/></svg><span>보관함</span></a><a href="/mypage.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx='12' cy='7' r='4'/><path d='M4 21v-2a8 8 0 0116 0v2'/></svg><span>MY</span></a></nav>
+<div class="sw-app-more"><a href="#content-map">전체 메뉴 보기</a><a href="#consulting">상담 신청</a><a href="#premium">유료 리포트</a><a href="#weapon-system">세계관 보기</a></div>
+<details class="sw-app-book"><summary>생활명리 핵심 세운 분석 2026 개정증보판 소개</summary><img src="/assets/hero-2026-personal.jpg" alt="쭈쌤과 생활명리 핵심 세운 분석 2026 개정증보판" loading="lazy"></details>
+</section>
     <section class="input-band" aria-label="사주 입력">
       <form class="panel birth-panel" id="sajuForm">
         <div class="free-analysis-heading">
