@@ -50,6 +50,7 @@
     const p = selected(); if (!p) return; syncProfileFields(); syncCompatibilityProfile();
     $('selectedProductName').textContent = p.name;
     $('amount').textContent = money(p.amount);
+    $('deliveryPeriod').textContent = p.id === 'saju_lecture' ? '제공 일정 및 이용기간 확정 전으로 신규 구매를 받지 않습니다.' : '결제 승인(무통장입금은 입금 확인) 후 분석 대상 1건의 디지털 리포트 이용권을 제공합니다. 분석 생성 후 열람 및 지원되는 상품의 PDF 저장이 가능합니다.';
     $('description').replaceChildren(...(descriptions[p.id] || []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
     $('loginLink').href = '/login.html?return=' + encodeURIComponent(returnPath());
     history.replaceState(null, '', returnPath());
@@ -127,7 +128,7 @@
   try {
     const [catalogResponse, configResponse, meResponse] = await Promise.all([fetch('/api/products'), fetch('/api/payments/config'), token ? fetch('/api/auth/me', { headers }) : Promise.resolve(null)]);
     if (!catalogResponse.ok || !configResponse.ok) throw new Error('상품 정보를 불러오지 못했습니다. 새로고침해주세요.');
-    const catalog = await catalogResponse.json(); products = catalog.products; bank = catalog.bankAccount; config = await configResponse.json();
+    const catalog = await catalogResponse.json(); products = catalog.products.filter(p => p.id !== 'saju_lecture' && !p.id.startsWith('pet_')); bank = catalog.bankAccount; config = await configResponse.json();
     if (meResponse?.ok) user = (await meResponse.json()).user;
     else if (token) { localStorage.removeItem('sajuwar_auth_token'); localStorage.removeItem('sajuwar_user'); }
     $('productId').replaceChildren(...products.map(p => new Option(p.name + ' · ' + money(p.amount), p.id)));
