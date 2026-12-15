@@ -1833,6 +1833,7 @@ app.get("/api/auth/me", (req, res) => {
 require("./birth_profile_store").registerBirthProfileRoutes(app, { baseDir: __dirname, requireLogin });
 require("./oauth_routes").registerOAuthRoutes(app, userStore);
 require("./payment_routes").registerPaymentRoutes(app, { orderStore, requireLogin });
+require("./pg_settings").registerPgSettings(app, { requireAdmin, baseDir: __dirname });
 
 app.get("/api/products", (req, res) => {
   res.json({ products: Object.values(PRODUCTS), bankAccount });
