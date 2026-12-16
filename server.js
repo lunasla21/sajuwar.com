@@ -2474,6 +2474,8 @@ app.get("/api/compatibility/report", (req, res) => {
 });
 
 
+require("./pro_routes").registerPro(app, { requireAdmin, getSaju, normalizeDateTimeParts, makeDaewoon, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
+
 if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`사주전쟁 서버 실행 중: http://localhost:${PORT}`);
