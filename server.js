@@ -2474,7 +2474,19 @@ app.get("/api/compatibility/report", (req, res) => {
 });
 
 
-require("./pro_routes").registerPro(app, { requireAdmin, getSaju, normalizeDateTimeParts, makeDaewoon, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
+function getProRules(charts, question) {
+  const query = [question,...charts.flatMap(c=>Object.values(c.pillars))].join(" ").toLowerCase();
+  const terms = query.match(/[\p{Script=Han}]|[\p{L}\p{N}]{2,}/gu)||[];
+  const files=[path.join(masterRulesPath,"jjussam_method_rules.jsonl"),path.join(masterRulesPath,"all_rules.jsonl"),path.join(decisionPriorityPath,"all_priorities.jsonl")];
+  return files.flatMap((f,idx)=>{
+    try{return fs.readFileSync(f,"utf8").split(/\r?\n/).filter(Boolean).flatMap(line=>{try{return [JSON.parse(line)]}catch{return []}}).map(r=>{
+      const selected=Object.fromEntries(["type","if","then","because","exceptions","safety","priority","reason","override_condition","exception"].filter(k=>r[k]!=null).map(k=>[k,r[k]]));
+      const hay=JSON.stringify(selected).toLowerCase();
+      return {selected,score:terms.reduce((n,t)=>n+(hay.includes(t)?1:0),0)};
+    }).sort((a,b)=>b.score-a.score).slice(0,idx===0?6:5).map(x=>x.selected);}catch{return []}
+  });
+}
+require("./pro_routes").registerPro(app, { getAuthUser, getProRules, requireAdmin, getSaju, normalizeDateTimeParts, makeDaewoon, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
 
 if (require.main === module) {
   app.listen(PORT, () => {
