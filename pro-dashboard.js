@@ -335,7 +335,7 @@ window.ProDashboard = (() => {
       else if (notes) result.append(node('p', notes));
     }
     if (row.relations) result.append(disclosure('원국과 운의 관계 표시', relationPicker(row.relations)));
-    const brief = join([title, period, row.startsAt]);
+    const brief = join([title, period, type === '대운' ? undefined : row.startsAt]);
     const periods = {
       대운: { cycleStartYear: row.startYear },
       세운: { year: row.year },
@@ -459,8 +459,7 @@ window.ProDashboard = (() => {
       ['month', '월운', () => periodPane('월운', options)],
       ['day', '일진', () => periodPane('일진', options)],
       ['ai', 'AI 연구', () => card('계산된 명식으로 질문하기',
-        researchButton('AI 연구로 이동', options), node('small', '이어지는 질문이나 이전 해석의 반론도 연구할 수 있습니다.', 'expert-note'),
-        node('small', '회원별 연구 메모 저장 기능은 제공 준비 중입니다.', 'expert-note'))],
+        researchButton('AI 연구로 이동', options), node('small', '이어지는 질문이나 이전 해석의 반론도 연구할 수 있습니다.', 'expert-note'))],
     ];
     if (!options.getPeriod) tabs.splice(10, 2);
     const tabList = node('div', null, 'expert-tabs');
@@ -493,6 +492,12 @@ window.ProDashboard = (() => {
       panes.push(pane);
       tabList.append(tab);
     });
+    const memo = node('button', '연구 메모 · 미제공', 'expert-tab');
+    memo.type = 'button';
+    memo.disabled = true;
+    memo.setAttribute('role', 'tab');
+    memo.setAttribute('aria-selected', 'false');
+    tabList.append(memo);
     tabList.addEventListener('keydown', (event) => {
       const index = controls.indexOf(event.target);
       if (index < 0) return;
