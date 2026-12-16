@@ -55,7 +55,7 @@ function registerPro(app, deps) {
   // Book contents must remain outside public web root. Staged and published libraries are independent.
   const libraryFile=file+'.books', stagedFile=file+'.books.test';
   const libraryPath=req=>isTest(req)?stagedFile:libraryFile;
-  const allowedBooks=new Set(['myungri-1','myungri-2','sewoon-2026']);
+  const allowedBooks=new Set(['myungri-1','myungri-2','sewoon-2026','lecture-1','lecture-2']);
   function validateBundle(bundle){
     if(!bundle||bundle.version!==1||!Array.isArray(bundle.pages)||bundle.pages.length<1||bundle.pages.length>1500)throw Error('지원하지 않는 책 데이터 형식');
     const seen=new Set();
