@@ -2,3 +2,6 @@ node_modules/
 .env
 .private/
 data/*.json
+SAJUWAR_PRO_library_v2_private.json*
+sajuwar-pro-knowledge.json*
+pro-knowledge.json*

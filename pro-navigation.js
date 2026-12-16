@@ -8,6 +8,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   const target=link.dataset.destination;
   if(target!=='#manse'&&target!=='#research')return;
   if(workspace.hidden){e.preventDefault();access.scrollIntoView({behavior:'smooth'});unlock.focus({preventScroll:true});return;}
-  if(link.classList.contains('feature')&&link.querySelector('.num')?.textContent.startsWith('03')&&!compare.checked){compare.checked=true;compare.dispatchEvent(new Event('change'));}
+  if(link.hasAttribute('data-compare')&&!compare.checked){compare.checked=true;compare.dispatchEvent(new Event('change'));}
  }));
 });
