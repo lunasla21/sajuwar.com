@@ -14,6 +14,7 @@ const compatibilityRules = require("./compatibility_rules");
 const { createUserStore } = require("./user_store");
 const { createStrategyStore } = require("./strategy_store");
 const { createAnalyticsStore } = require("./analytics_store");
+const { createProKnowledgePathGuard } = require("./pro-knowledge-safety");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -100,11 +101,15 @@ function sendPurchaseRequired(res) {
   res.status(403).type("text/plain; charset=utf-8").send(PURCHASE_REQUIRED_MESSAGE);
 }
 
+const isProKnowledgePath = createProKnowledgePathGuard(__dirname);
+const proServerFiles = new Set(["/pro_routes.js", "/pro-chart-engine.js", "/pro-calendar.js", "/pro-relation-engine.js", "/pro-knowledge-safety.js"]);
 app.use((req, res, next) => {
   let requestPath;
   try { requestPath = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, "/").replace(/\/+/g, "/")); }
   catch { return res.status(400).send("Invalid path"); }
   if (
+    isProKnowledgePath(requestPath) ||
+    proServerFiles.has(requestPath) ||
     requestPath === "/review_dataset.jsonl" ||
     requestPath === "/compatibility_rules.js" ||
     requestPath === "/compatibility_report.js" ||
@@ -2486,7 +2491,7 @@ function getProRules(charts, question) {
     }).sort((a,b)=>b.score-a.score).slice(0,idx===0?6:5).map(x=>x.selected);}catch{return []}
   });
 }
-require("./pro_routes").registerPro(app, { getAuthUser, getProRules, requireAdmin, getSaju, normalizeDateTimeParts, makeDaewoon, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
+require("./pro_routes").registerPro(app, { getAuthUser, getProRules, requireAdmin, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
 
 if (require.main === module) {
   app.listen(PORT, () => {
