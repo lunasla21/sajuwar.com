@@ -266,7 +266,7 @@ function createOrderStore(baseDir) {
       product_type: product.type,
       ...(["report","pet_report"].includes(product.type) ? {access_period_months:3} : {}),
       amount,
-      payment_method: payload.payment_method === "toss" ? "toss" : PAYMENT_METHOD.BANK_TRANSFER,
+      payment_method: ["toss","inicis"].includes(payload.payment_method) ? payload.payment_method : PAYMENT_METHOD.BANK_TRANSFER,
       payment_mode: payload.payment_mode || null,
       terms_accepted_at: payload.terms_accepted ? new Date().toISOString() : null,
       depositor_name: String(payload.depositor_name || user.name).trim(),
@@ -307,6 +307,7 @@ function createOrderStore(baseDir) {
     const order = findOrder(orderId);
     if (!order) return null;
     if (userId && order.user_id !== userId) throw makeError("Order owner mismatch", 403);
+    if(order.payment_method==="inicis") throw makeError("이니시스 카드 주문은 입금 처리할 수 없습니다.",409);
     if (order.status === ORDER_STATUS.CANCELED) throw makeError("Canceled order", 409);
     return updateOrder(orderId, (current) => ({
       ...current,
@@ -378,7 +379,7 @@ function createOrderStore(baseDir) {
   function markPurchaseAccess({ user_id, product_id, access_type = "view" }) {
     const purchases = listPurchases();
     const index = purchases.findIndex(
-      (purchase) => accessIsActive(purchase) && purchase.user_id === user_id && purchase.product_id === product_id
+      (purchase) => usablePurchase(purchase) && purchase.user_id === user_id && purchase.product_id === product_id
     );
     if (index === -1) return null;
     const now = new Date().toISOString();
@@ -419,15 +420,20 @@ function createOrderStore(baseDir) {
     ].join("|");
   }
 
+  function usablePurchase(purchase) {
+    if(!accessIsActive(purchase))return false;
+    const order=findOrder(purchase.order_id);
+    return order?.payment_method!=="inicis" || (order.status===ORDER_STATUS.CONFIRMED && order.inicis_stage==="approved");
+  }
   function getPurchase({ user_id, product_id, order_id, profile }) {
     return listPurchases().find(
-      (purchase) => accessIsActive(purchase) && purchase.user_id === user_id && purchase.product_id === product_id && (!order_id || purchase.order_id === order_id) && (!profile || !purchase.report_profile || reportProfileKey(purchase.report_profile) === reportProfileKey(profile))
+      (purchase) => usablePurchase(purchase) && purchase.user_id === user_id && purchase.product_id === product_id && (!order_id || purchase.order_id === order_id) && (!profile || !purchase.report_profile || reportProfileKey(purchase.report_profile) === reportProfileKey(profile))
     ) || null;
   }
 
   function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile, order_id, correctBirthInfo = false }) {
     const purchases = listPurchases();
-    const eligible = p => accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && (!order_id || p.order_id === order_id);
+    const eligible = p => usablePurchase(p) && p.user_id === user_id && p.product_id === product_id && (!order_id || p.order_id === order_id);
     let index = purchases.findIndex(p => eligible(p) && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
     if(index < 0) index = purchases.findIndex(p => eligible(p) && !p.report_profile);
     if(index < 0 && order_id) index = purchases.findIndex(eligible);
@@ -438,7 +444,7 @@ function createOrderStore(baseDir) {
     const currentProfile = purchases[index].report_profile || null;
     const currentKey = currentProfile ? reportProfileKey(currentProfile) : "";
 
-    if (purchases.some((p,i) => i !== index && accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
+    if (purchases.some((p,i) => i !== index && usablePurchase(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
 
     if (currentProfile && currentKey !== nextKey && correctBirthInfo && product_id === "master_intelligence_report" && !purchases[index].birth_info_corrected_at && normalized.name === normalizeReportProfile(currentProfile).name && normalized.gender === normalizeReportProfile(currentProfile).gender) {
       purchases[index] = {...purchases[index], report_profile: normalized, report_profile_key: nextKey, birth_info_corrected_at: new Date().toISOString(), report_cache: null, report_expires_at: null};
@@ -485,7 +491,7 @@ function createOrderStore(baseDir) {
     ttl_ms = 24 * 60 * 60 * 1000,
   }) {
     const purchases = listPurchases();
-    const index = purchases.findIndex(p => accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
+    const index = purchases.findIndex(p => usablePurchase(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
     if (index === -1) throw makeError("Purchase required", 403);
     const now = new Date();
     purchases[index] = {
@@ -537,7 +543,7 @@ function createOrderStore(baseDir) {
         accessIsActive(order) &&
         purchases.some(
           (purchase) =>
-            accessIsActive(purchase) && purchase.user_id === order.user_id &&
+            usablePurchase(purchase) && purchase.user_id === order.user_id &&
             purchase.product_id === order.product_id &&
             purchase.order_id === order.id
         )

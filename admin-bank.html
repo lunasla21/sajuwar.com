@@ -382,13 +382,19 @@
               <div class="small">${purchase.last_accessed_at ? formatDate(purchase.last_accessed_at) : ""}</div>
             </td>
             <td><div class="actions">
-              ${order.status === CONFIRMED ? "" : `<button type="button" onclick="confirmOrder('${escapeHtml(order.id)}')">확인</button>`}
-              ${order.status === CONFIRMED ? `<button type="button" class="danger" onclick="revokeOrder('${escapeHtml(order.id)}', ${accessCount})">승인취소</button>` : ""}
-              ${order.status === CANCELED || order.status === CONFIRMED ? "" : `<button type="button" class="secondary" onclick="cancelOrder('${escapeHtml(order.id)}')">취소</button>`}
+              ${order.payment_method === "inicis" || order.status === CONFIRMED ? "" : `<button type="button" onclick="confirmOrder('${escapeHtml(order.id)}')">확인</button>`}
+              ${order.payment_method === "inicis" ? (order.status === CONFIRMED && order.inicis_stage === "approved" ? `<button type="button" class="danger" onclick="refundInicis('${escapeHtml(order.id)}', ${Number(order.amount)})">KG 전체 환불</button>` : `<small>${escapeHtml(order.inicis_stage||"승인 확인 필요")}</small>`) : (order.status === CONFIRMED ? `<button type="button" class="danger" onclick="revokeOrder('${escapeHtml(order.id)}', ${accessCount})">승인취소</button>` : "")}
+              ${order.payment_method === "inicis" || order.status === CANCELED || order.status === CONFIRMED ? "" : `<button type="button" class="secondary" onclick="cancelOrder('${escapeHtml(order.id)}')">취소</button>`}
             </div></td>
           </tr>
         `;
       }).join("");
+    }
+    async function refundInicis(orderId,amount) {
+      if (!confirm("KG이니시스 주문 "+orderId+"의 "+formatMoney(amount)+" 전체 환불을 실제로 요청하고, 승인 시 리포트 이용권을 회수할까요?")) return;
+      const response=await fetch("/api/admin/inicis/"+encodeURIComponent(orderId)+"/refund",{method:"POST",headers:{"Content-Type":"application/json","x-sajuwar-admin-key":adminKey},body:JSON.stringify({confirmFullRefund:true})});
+      const data=await response.json();if(!response.ok)alert(data.error||"환불 상태를 확인해주세요.");
+      await loadOrders();
     }
     async function confirmOrder(orderId) {
       if (!confirm("정말 입금을 확인하셨습니까?")) return;

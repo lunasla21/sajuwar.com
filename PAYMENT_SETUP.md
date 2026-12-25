@@ -48,3 +48,22 @@ OAuth 임시 상태는 서버 메모리에 보관한다. 단일 서버 인스턴
 - 현재 사이트 사업자정보가 실제 사업자등록정보/주소와 일치하는지 운영자 확인.
 
 공식 가이드: https://docs.tosspayments.com/en/integration
+
+
+## KG이니시스 신용카드 결제 (2026-12-25)
+
+공식 일반결제 PC/모바일 및 취소 매뉴얼을 기준으로 토스 결제와 별도 라우트를 등록했다. 실제 계약 유형 및 심사 조건, 모바일 인코딩, PC SDK 및 IDC 응답은 발급된 상점 정보로 검증해야 한다.
+
+- 기존 토스 경로는 변경하지 않는다.
+- 관리자 결제사 선택: /admin-pg.html. 설정 및 활성화 조건이 충족되지 않으면 기존 결제 경로로 유지.
+- 테스트 전용 설정: SAJUWAR_INICIS_MODE=test, SAJUWAR_INICIS_TEST_ENABLED=true, SAJUWAR_INICIS_TEST_MID, SAJUWAR_INICIS_TEST_SIGN_KEY, SAJUWAR_INICIS_TEST_MOBILE_HASH_KEY. 실제 카드 청구/운영 구매권 지급 금지. 테스트 MID와 운영 MID 혼용 금지.
+- 운영 전용 설정: SAJUWAR_INICIS_MODE=live, SAJUWAR_INICIS_MID, SAJUWAR_INICIS_SIGN_KEY, SAJUWAR_INICIS_MOBILE_HASH_KEY, SAJUWAR_INICIS_API_KEY, SAJUWAR_INICIS_CLIENT_IP. SAJUWAR_INICIS_LIVE_ENABLED는 계약·테스트·운영 승인 검증 후 운영자가 true로 설정. SAJUWAR_INICIS_REFUND_ENABLED는 전체 취소 검증 후에만 true.
+- SECRET 키는 Render 환경변수에만 입력. 이메일, 채팅, Git, 브라우저 JS에 입력하지 않는다.
+- 인증결과: /api/inicis/return/pc 및 /api/inicis/return/mobile (POST form). 원래 도메인, 주문번호, 인증 state, 저장 가격, MID, IDC 호스트, 승인 응답의 금액/주문번호/카드 수단을 검증. 승인 시도 상태를 저장하고 불확실 이벤트는 재시도 대신 거래조회 및 관리자 대조.
+- 전체 환불: 관리자 주문 화면의 KG 전체 환불. 부분취소, 별도 거래조회 API 및 자동 웹훅은 미구현. PG에서 직접 취소한 건은 별도 대조가 필요. 상태 미확정 시 재요청 금지.
+- 신규 리포트 이용권(3개월)과 기존 주문·구매내역은 공통 저장 구조 유지.
+
+공식 가이드:
+https://manual.inicis.com/pay/stdpay_pc.html
+https://manual.inicis.com/pay/stdpay_m.html
+https://manual.inicis.com/pay/cancel.html

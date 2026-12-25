@@ -57,6 +57,7 @@
     const missingCompatibilityProfile = isCompatibilityReport() && !compatibilityProfile;
     $('cardButton').disabled = !user || !config.enabled || missingCompatibilityProfile;
     $('cardButton').textContent = config.enabled ? (config.testMode ? '테스트 카드 · 간편결제' : '카드 · 간편결제로 ' + money(p.amount) + ' 결제') : '카드 · 간편결제 준비 중';
+    if(config.provider==='inicis')$('cardButton').textContent=config.testMode?'KG이니시스 테스트 카드 결제':'KG이니시스 신용카드 '+money(p.amount)+' 결제';
     $('cardNote').textContent = config.enabled ? (config.testMode ? '테스트 결제입니다. 실제 청구와 리포트 이용권 지급은 이루어지지 않습니다.' : '결제 승인 후 구매한 리포트를 이용할 수 있어요.') : '카드 · 간편결제 서비스는 준비 중입니다.';
     $('bankButton').disabled = !user || !config.bankEnabled || missingCompatibilityProfile;
     if (!config.bankEnabled) $('bankButton').textContent = '무통장입금 준비 중';
@@ -102,7 +103,7 @@
     e.preventDefault(); if (!valid() || !config.enabled) return;
     $('cardButton').disabled = true; message.textContent = '결제창을 준비하고 있습니다…';
     try {
-      saveDraft(); if(isBirthReport())localStorage.setItem('sajuwar_report_profile',JSON.stringify(reportProfile())); await loadSDK();
+      saveDraft(); if(isBirthReport())localStorage.setItem('sajuwar_report_profile',JSON.stringify(reportProfile())); if(config.provider==='inicis'){await window.SajuInicis.open(payload(),headers);return;} await loadSDK();
       const data = await jsonRequest('/api/payments/orders', payload());
       const payment = window.TossPayments(config.clientKey).payment({ customerKey: data.customerKey });
       await payment.requestPayment({ method: 'CARD', amount: data.amount, orderId: data.orderId, orderName: data.orderName, customerName: data.customerName, customerEmail: data.customerEmail, successUrl: data.successUrl, failUrl: data.failUrl, card: { flowMode: 'DEFAULT' } });
@@ -126,9 +127,9 @@
     catch (error) { $('depositMessage').textContent = error.message; $('depositButton').disabled = false; }
   });
   try {
-    const [catalogResponse, configResponse, meResponse] = await Promise.all([fetch('/api/products'), fetch('/api/payments/config'), token ? fetch('/api/auth/me', { headers }) : Promise.resolve(null)]);
+    const [catalogResponse, configResponse, meResponse, inicisResponse] = await Promise.all([fetch('/api/products'), fetch('/api/payments/config'), token ? fetch('/api/auth/me', { headers }) : Promise.resolve(null),fetch('/api/inicis/config',{cache:'no-store'}).catch(()=>null)]);
     if (!catalogResponse.ok || !configResponse.ok) throw new Error('상품 정보를 불러오지 못했습니다. 새로고침해주세요.');
-    const catalog = await catalogResponse.json(); products = catalog.products.filter(p => p.id !== 'saju_lecture' && !p.id.startsWith('pet_')); bank = catalog.bankAccount; config = await configResponse.json();
+    const catalog = await catalogResponse.json(); products = catalog.products.filter(p => p.id !== 'saju_lecture' && !p.id.startsWith('pet_')); bank = catalog.bankAccount; config = await configResponse.json(); if(inicisResponse?.ok){const kg=await inicisResponse.json();if(kg.enabled)config={...config,enabled:true,testMode:kg.testMode,provider:'inicis'};}
     if (meResponse?.ok) user = (await meResponse.json()).user;
     else if (token) { localStorage.removeItem('sajuwar_auth_token'); localStorage.removeItem('sajuwar_user'); }
     $('productId').replaceChildren(...products.map(p => new Option(p.name + ' · ' + money(p.amount), p.id)));

@@ -19,8 +19,17 @@ function refundSignature({apiKey,paymethod,timestamp,clientIp,mid,tid}) {
   if (![apiKey,paymethod,timestamp,clientIp,mid,tid].every(v=>typeof v==='string'&&v.length)) throw new Error('Missing refund configuration');
   return sha512(apiKey+'Refund'+paymethod+timestamp+clientIp+mid+tid);
 }
+function approvalSignature({authToken,timestamp,signKey}) {
+  if(typeof authToken!=='string'||!authToken||authToken.length>4096||!signKey||!/^\d{13}$/.test(String(timestamp))) throw new Error('Invalid authorization');
+  return {signature:sha256('authToken='+authToken+'&timestamp='+timestamp),verification:sha256('authToken='+authToken+'&signKey='+signKey+'&timestamp='+timestamp)};
+}
 function configuration(env=process.env) {
   const mode=env.SAJUWAR_INICIS_MODE==='live'?'live':'test';
-  return {mode, configured:Boolean(env.SAJUWAR_INICIS_MID&&env.SAJUWAR_INICIS_SIGN_KEY&&env.SAJUWAR_INICIS_MOBILE_HASH_KEY), refundConfigured:Boolean(env.SAJUWAR_INICIS_API_KEY&&env.SAJUWAR_INICIS_CLIENT_IP), enabled:false};
+  const prefix=mode==='live'?'SAJUWAR_INICIS_':'SAJUWAR_INICIS_TEST_';
+  const mid=env[prefix+'MID']||'',signKey=env[prefix+'SIGN_KEY']||'',hashKey=env[prefix+'MOBILE_HASH_KEY']||'',apiKey=env[prefix+'API_KEY']||'',clientIp=env[prefix+'CLIENT_IP']||'';
+  const configured=/^[A-Za-z0-9]{10}$/.test(mid)&&!!signKey&&!!hashKey&&(mode==='test'||mid.toLowerCase()!=='inipaytest');
+  const refundConfigured=!!apiKey&&require('node:net').isIP(clientIp)===4;
+  const enabled=configured&&(mode==='live'?env.SAJUWAR_INICIS_LIVE_ENABLED==='true'&&refundConfigured:env.SAJUWAR_INICIS_TEST_ENABLED==='true');
+  return {mode,configured,refundConfigured,enabled,mid,signKey,hashKey,apiKey,clientIp};
 }
-module.exports={pcSignature,mobileSignature,refundSignature,configuration};
+module.exports={pcSignature,mobileSignature,refundSignature,approvalSignature,configuration};

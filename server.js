@@ -113,6 +113,7 @@ app.use((req, res, next) => {
     requestPath === "/review_dataset.jsonl" ||
     requestPath === "/compatibility_rules.js" ||
     requestPath === "/compatibility_report.js" ||
+    ["/inicis_routes.js","/inicis_crypto.js","/pg_settings.js"].includes(requestPath) ||
     requestPath.startsWith("/data/") ||
     requestPath.startsWith("/golden_dataset/") ||
     requestPath.startsWith("/master_rules/") ||
@@ -1839,6 +1840,7 @@ require("./birth_profile_store").registerBirthProfileRoutes(app, { baseDir: __di
 require("./oauth_routes").registerOAuthRoutes(app, userStore);
 require("./payment_routes").registerPaymentRoutes(app, { orderStore, requireLogin });
 require("./pg_settings").registerPgSettings(app, { requireAdmin, baseDir: __dirname });
+require("./inicis_routes").registerInicisRoutes(app,{orderStore,requireLogin,requireAdmin,baseDir:__dirname,formParser:express.urlencoded({extended:false,limit:"32kb"})});
 
 app.get("/api/products", (req, res) => {
   res.json({ products: Object.values(PRODUCTS), bankAccount });
@@ -2278,7 +2280,7 @@ app.post("/api/admin/orders/:id/confirm", (req, res) => {
     if (!requireAdmin(req, res)) return;
     const order = orderStore.findOrder(req.params.id);
     if (!order) return res.status(404).json({ error: "order not found" });
-    if (order.payment_method === "toss") return res.status(409).json({ error: "카드 주문은 PG 승인 확인으로만 처리할 수 있습니다." });
+    if (["toss","inicis"].includes(order.payment_method)) return res.status(409).json({ error: "카드 주문은 PG 승인 확인으로만 처리할 수 있습니다." });
     res.json(orderStore.activatePurchase(order));
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
@@ -2288,6 +2290,7 @@ app.post("/api/admin/orders/:id/confirm", (req, res) => {
 app.post("/api/admin/orders/:id/cancel", (req, res) => {
   try {
     if (!requireAdmin(req, res)) return;
+    if(orderStore.findOrder(req.params.id)?.payment_method==="inicis")return res.status(409).json({error:"이니시스 주문은 PG 결제 상태를 확인해주세요."});
     const order = orderStore.cancelOrder(req.params.id);
     if (!order) return res.status(404).json({ error: "order not found" });
     res.json({ order });
@@ -2299,6 +2302,7 @@ app.post("/api/admin/orders/:id/cancel", (req, res) => {
 app.post("/api/admin/orders/:id/revoke", (req, res) => {
   try {
     if (!requireAdmin(req, res)) return;
+    if(orderStore.findOrder(req.params.id)?.payment_method==="inicis")return res.status(409).json({error:"이니시스 주문은 PG 환불 확인을 통해 처리해주세요."});
     const result = orderStore.revokePurchase(req.params.id);
     if (!result) return res.status(404).json({ error: "order not found" });
     res.json(result);

@@ -99,7 +99,7 @@
       }[char]));
     }
     function statusClass(status) { return status === "확인완료" ? "confirmed" : "waiting"; }
-    function paymentMethodLabel(method) { return method === "bank_transfer" ? "무통장입금" : method === "toss" ? "카드·간편결제" : method; }
+    function paymentMethodLabel(method) { return method === "bank_transfer" ? "무통장입금" : method === "toss" ? "카드·간편결제" : method === "inicis" ? "KG이니시스 카드" : method; }
     function accessUrl(order) {
       if(order.product_type==='pet_report')return '/pet-saju.html?order_id='+encodeURIComponent(order.id);
       if (order.product_id === "compatibility_report") return "/index.html#compatibility-paid";
