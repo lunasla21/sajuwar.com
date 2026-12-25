@@ -146,6 +146,10 @@
       localStorage.removeItem("sajuwar_user");
       location.href = "/login.html";
     }
+    function reportDeadline(order) {
+      const expiry=Date.parse(order.access_expires_at || "");
+      return Number.isFinite(expiry) ? {expired:expiry<=Date.now(),label:new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(expiry)} : null;
+    }
     function renderOrders(orders) {
       document.getElementById("empty").style.display = orders.length ? "none" : "block";
       document.getElementById("ordersBody").innerHTML = orders.map((order) => `
@@ -153,10 +157,10 @@
           <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}${order.compatibility_profile ? `<br><small>${order.compatibility_profile.people.map(person => escapeHtml(person.name)).join(" × ")} · ${escapeHtml(order.compatibility_profile.relationshipType)}</small>` : ""}</td>
           <td>${escapeHtml(order.id)}</td>
           <td>${paymentMethodLabel(order.payment_method)}</td>
-          <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span></td>
+          <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span>${reportDeadline(order) ? `<br><small>열람 기한: ${escapeHtml(reportDeadline(order).label)}</small>` : ""}</td>
           <td>
             ${order.status === "확인완료"
-              ? `<a class="button" href="${accessUrl(order)}">${accessLabel(order)}</a>`
+              ? (reportDeadline(order)?.expired ? `<span>열람 기간 만료</span>` : `<a class="button" href="${accessUrl(order)}">${accessLabel(order)}</a>`)
               : `<span>관리자 확인 후 이용 가능합니다.</span>`}
           </td>
         </tr>

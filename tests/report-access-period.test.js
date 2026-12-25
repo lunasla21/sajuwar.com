@@ -1,0 +1,56 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { createOrderStore, reportAccessDeadline } = require("../order_store");
+test("three calendar months in Korea, clamped at short month", () => {
+  assert.equal(reportAccessDeadline("2026-08-31T15:30:00+09:00"), "2026-11-30T06:30:00.000Z");
+  assert.equal(reportAccessDeadline("2026-12-25T20:00:00+09:00"), "2027-03-25T11:00:00.000Z");
+});
+test("new report entitlement expires, legacy stays active, expired profile can be repurchased", t => {
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"sajuwar-access-test-"));
+  const oldData=process.env.SAJUWAR_DATA_DIR, oldNow=Date.now;
+  process.env.SAJUWAR_DATA_DIR=dir;
+  t.after(()=>{Date.now=oldNow;if(oldData===undefined)delete process.env.SAJUWAR_DATA_DIR;else process.env.SAJUWAR_DATA_DIR=oldData;fs.rmSync(dir,{recursive:true,force:true})});
+  const store=createOrderStore(dir);
+  const user={user_id:"new",name:"Tester",email:"test@example.com",phone:"01012345678"};
+  const profile={name:"Tester",birth:"1990-01-01",time:"12:00",gender:"female",calendarType:"solar"};
+  const payload={...user,product_id:"premium_report",report_profile:profile,terms_accepted:true};
+  const fresh=store.createBankTransferOrder(payload);
+  assert.equal(fresh.access_period_months,3);
+  const confirmed=store.activatePurchase(fresh);
+  const deadline=confirmed.purchase.access_expires_at;
+  assert.equal(confirmed.order.access_expires_at,deadline);
+  assert.equal(store.activatePurchase(confirmed.order).purchase.access_expires_at,deadline);
+  store.saveReportCache({user_id:"new",product_id:"premium_report",profile,response:{report:"test"},ttl_ms:100});
+  assert.equal(store.getReportCache({user_id:"new",product_id:"premium_report",order_id:fresh.id}).expires_at,deadline);
+  const old=store.createBankTransferOrder({...payload,user_id:"legacy"});
+  store.updateOrder(old.id, o=>{const {access_period_months,...rest}=o;return rest});
+  const legacy=store.activatePurchase(store.findOrder(old.id));
+  assert.equal(legacy.purchase.access_expires_at,undefined);
+  Date.now=()=>Date.parse(deadline)-1;
+  assert.equal(store.hasPurchase({user_id:"new",product_id:"premium_report",order_id:fresh.id}),true);
+  Date.now=()=>Date.parse(deadline);
+  assert.equal(store.hasPurchase({user_id:"new",product_id:"premium_report",order_id:fresh.id}),false);
+  assert.equal(store.getPurchase({user_id:"new",product_id:"premium_report",order_id:fresh.id}),null);
+  assert.throws(()=>store.ensureReportProfileAccess({user_id:"new",product_id:"premium_report",profile,order_id:fresh.id}),/Purchase required/);
+  assert.equal(store.hasPurchase({user_id:"legacy",product_id:"premium_report",order_id:old.id}),true);
+  const repeat=store.createBankTransferOrder(payload);
+  assert.notEqual(repeat.id,fresh.id);
+  Date.now=oldNow;
+  const petPayload={...user,product_id:"pet_basic",pet_profile:{name:"Pet",birth:"2018-01-01",time:"12:00"}};
+  const pairPayload={...user,product_id:"compatibility_connection",compatibility_profile:{relationshipType:"연애 궁합",people:[profile,{...profile,name:"Other",gender:"male"}]}};
+  for (const input of [petPayload,pairPayload]) {
+    Date.now=oldNow;
+    const order=store.createBankTransferOrder(input);
+    assert.equal(order.access_period_months,3);
+    const activated=store.activatePurchase(order);
+    const expires=Date.parse(activated.purchase.access_expires_at);
+    Date.now=()=>expires-1;
+    assert.equal(store.hasPurchase({user_id:"new",product_id:order.product_id,order_id:order.id}),true);
+    Date.now=()=>expires;
+    assert.equal(store.hasPurchase({user_id:"new",product_id:order.product_id,order_id:order.id}),false);
+    assert.notEqual(store.createBankTransferOrder(input).id,order.id);
+  }
+});

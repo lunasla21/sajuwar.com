@@ -136,6 +136,23 @@ function compatibilityProfileKey(profile) {
 
 function normalizePetProfile(p={},productId="pet_basic"){const name=String(p.name||"").trim().slice(0,40),birth=String(p.birth||""),time=String(p.time||""),owner=String(p.owner||"");const validDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+"T00:00:00Z"))&&new Date(s+"T00:00:00Z").toISOString().slice(0,10)===s&&s>="1900-01-01"&&s<=new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});if(!name||!validDate(birth)||(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))||(owner&&!validDate(owner)))throw makeError("반려견 및 보호자의 출생정보를 확인해주세요.",400);return {name,birth,time:p.unknown===true?"":time,unknown:p.unknown===true,owner,breed:String(p.breed||"").slice(0,50),sex:["수컷","암컷"].includes(p.sex)?p.sex:"모름",bond:String(p.bond||"").slice(0,80),learn:String(p.learn||"").slice(0,80),toilet:String(p.toilet||"").slice(0,80),walk:String(p.walk||"").slice(0,80)};}
 function petKey(p){return createHash("sha256").update(JSON.stringify([p.name,p.birth,p.time,p.unknown,p.owner])).digest("hex");}
+// New digital report orders have a three-calendar-month access window in Korean time.
+// Legacy orders and purchases without a deadline retain their original entitlement.
+function reportAccessDeadline(confirmedAt) {
+  const instant=Date.parse(confirmedAt);
+  if (!Number.isFinite(instant)) throw new Error("Invalid confirmation time");
+  const shift=9*60*60*1000;
+  const d=new Date(instant+shift);
+  const day=d.getUTCDate();
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth()+3);
+  const lastDay=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();
+  d.setUTCDate(Math.min(day,lastDay));
+  return new Date(d.getTime()-shift).toISOString();
+}
+function accessIsActive(record) {
+  return !!record && (!record.access_expires_at || (Number.isFinite(Date.parse(record.access_expires_at)) && Date.parse(record.access_expires_at)>Date.now()));
+}
 function createOrderStore(baseDir) {
   const dataDir = process.env.SAJUWAR_DATA_DIR || path.join(baseDir, "data");
   const ordersPath = path.join(dataDir, "orders.json");
@@ -201,7 +218,7 @@ function createOrderStore(baseDir) {
       : null;
     const purchases = listPurchases();
     return listOrders().find(o => {
-      if(o.user_id !== user_id || o.product_id !== product_id || o.status === ORDER_STATUS.CANCELED) return false;
+      if(o.user_id !== user_id || o.product_id !== product_id || o.status === ORDER_STATUS.CANCELED || (o.status === ORDER_STATUS.CONFIRMED && !accessIsActive(o))) return false;
       if (pairKey) return o.compatibility_profile_key === pairKey;
       if(!multiReport(product_id)) return true;
       const existing = purchases.find(p => p.order_id === o.id);
@@ -227,7 +244,7 @@ function createOrderStore(baseDir) {
       ? normalizeCompatibilityProfile(payload.compatibility_profile)
       : null;
     const petProfile=product.type==="pet_report"?normalizePetProfile(payload.pet_profile,product.id):null;
-    const duplicate=petProfile?listOrders().find(x=>x.user_id===user.user_id&&x.product_id===product.id&&x.status!==ORDER_STATUS.CANCELED&&x.pet_profile_key===petKey(petProfile)):findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile,compatibilityProfile});
+    const duplicate=petProfile?listOrders().find(x=>x.user_id===user.user_id&&x.product_id===product.id&&x.status!==ORDER_STATUS.CANCELED&&(x.status!==ORDER_STATUS.CONFIRMED||accessIsActive(x))&&x.pet_profile_key===petKey(petProfile)):findDuplicateOrder({user_id:user.user_id,product_id:product.id,profile,compatibilityProfile});
     if (duplicate) {
       throw makeError(
         duplicate.status === ORDER_STATUS.CONFIRMED
@@ -247,6 +264,7 @@ function createOrderStore(baseDir) {
       product_id: product.id,
       product_name: product.name,
       product_type: product.type,
+      ...(["report","pet_report"].includes(product.type) ? {access_period_months:3} : {}),
       amount,
       payment_method: payload.payment_method === "toss" ? "toss" : PAYMENT_METHOD.BANK_TRANSFER,
       payment_mode: payload.payment_mode || null,
@@ -307,10 +325,11 @@ function createOrderStore(baseDir) {
       ...current,
       status: ORDER_STATUS.CONFIRMED,
       confirmed_at: current.confirmed_at || activatedAt,
+      ...(current.access_period_months===3 ? {access_expires_at:current.access_expires_at || reportAccessDeadline(current.confirmed_at || activatedAt)} : {}),
     }));
 
     const purchases = readJson(purchasesPath);
-    const boundToOrder = multiReport(order.product_id) || COMPATIBILITY_PRODUCT_IDS.includes(order.product_id) || PRODUCTS[order.product_id]?.type==='pet_report';
+    const boundToOrder = order.access_period_months===3 || multiReport(order.product_id) || COMPATIBILITY_PRODUCT_IDS.includes(order.product_id) || PRODUCTS[order.product_id]?.type==='pet_report';
     const existingIndex = purchases.findIndex(
       (purchase) => purchase.user_id === order.user_id && purchase.product_id === order.product_id && (!boundToOrder || purchase.order_id === order.id)
     );
@@ -323,6 +342,7 @@ function createOrderStore(baseDir) {
       product_type: order.product_type,
       order_id: existingIndex >= 0 ? purchases[existingIndex].order_id : order.id,
       activated_at: existingIndex >= 0 ? purchases[existingIndex].activated_at : activatedAt,
+      ...(confirmedOrder.access_expires_at ? {access_expires_at:confirmedOrder.access_expires_at} : {}),
       ...(order.pet_profile?{pet_profile:order.pet_profile,pet_profile_key:order.pet_profile_key}:{}),
       ...(existingIndex < 0 && order.report_profile ? {report_profile:order.report_profile,report_profile_key:reportProfileKey(order.report_profile)} : {}),
       ...(existingIndex < 0 && order.compatibility_profile ? {
@@ -358,7 +378,7 @@ function createOrderStore(baseDir) {
   function markPurchaseAccess({ user_id, product_id, access_type = "view" }) {
     const purchases = listPurchases();
     const index = purchases.findIndex(
-      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id
+      (purchase) => accessIsActive(purchase) && purchase.user_id === user_id && purchase.product_id === product_id
     );
     if (index === -1) return null;
     const now = new Date().toISOString();
@@ -401,13 +421,13 @@ function createOrderStore(baseDir) {
 
   function getPurchase({ user_id, product_id, order_id, profile }) {
     return listPurchases().find(
-      (purchase) => purchase.user_id === user_id && purchase.product_id === product_id && (!order_id || purchase.order_id === order_id) && (!profile || !purchase.report_profile || reportProfileKey(purchase.report_profile) === reportProfileKey(profile))
+      (purchase) => accessIsActive(purchase) && purchase.user_id === user_id && purchase.product_id === product_id && (!order_id || purchase.order_id === order_id) && (!profile || !purchase.report_profile || reportProfileKey(purchase.report_profile) === reportProfileKey(profile))
     ) || null;
   }
 
   function ensureReportProfileAccess({ user_id, product_id = "premium_report", profile, order_id, correctBirthInfo = false }) {
     const purchases = listPurchases();
-    const eligible = p => p.user_id === user_id && p.product_id === product_id && (!order_id || p.order_id === order_id);
+    const eligible = p => accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && (!order_id || p.order_id === order_id);
     let index = purchases.findIndex(p => eligible(p) && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
     if(index < 0) index = purchases.findIndex(p => eligible(p) && !p.report_profile);
     if(index < 0 && order_id) index = purchases.findIndex(eligible);
@@ -418,7 +438,7 @@ function createOrderStore(baseDir) {
     const currentProfile = purchases[index].report_profile || null;
     const currentKey = currentProfile ? reportProfileKey(currentProfile) : "";
 
-    if (purchases.some((p,i) => i !== index && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
+    if (purchases.some((p,i) => i !== index && accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === nextKey)) throw makeError("이 출생정보는 다른 구매 리포트에 이미 등록되어 있습니다.",409);
 
     if (currentProfile && currentKey !== nextKey && correctBirthInfo && product_id === "master_intelligence_report" && !purchases[index].birth_info_corrected_at && normalized.name === normalizeReportProfile(currentProfile).name && normalized.gender === normalizeReportProfile(currentProfile).gender) {
       purchases[index] = {...purchases[index], report_profile: normalized, report_profile_key: nextKey, birth_info_corrected_at: new Date().toISOString(), report_cache: null, report_expires_at: null};
@@ -465,7 +485,7 @@ function createOrderStore(baseDir) {
     ttl_ms = 24 * 60 * 60 * 1000,
   }) {
     const purchases = listPurchases();
-    const index = purchases.findIndex(p => p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
+    const index = purchases.findIndex(p => accessIsActive(p) && p.user_id === user_id && p.product_id === product_id && p.report_profile && reportProfileKey(p.report_profile) === reportProfileKey(profile));
     if (index === -1) throw makeError("Purchase required", 403);
     const now = new Date();
     purchases[index] = {
@@ -474,7 +494,7 @@ function createOrderStore(baseDir) {
       report_profile_key: reportProfileKey(profile),
       report_cache: response,
       report_cached_at: now.toISOString(),
-      report_expires_at: new Date(now.getTime() + ttl_ms).toISOString(),
+      report_expires_at: purchases[index].access_expires_at || new Date(now.getTime() + ttl_ms).toISOString(),
     };
     writePurchases(purchases);
     return getReportCache({ user_id, product_id, profile });
@@ -514,9 +534,10 @@ function createOrderStore(baseDir) {
         order.product_id === product_id &&
         (!order_id || order.id === order_id) &&
         order.status === ORDER_STATUS.CONFIRMED &&
+        accessIsActive(order) &&
         purchases.some(
           (purchase) =>
-            purchase.user_id === order.user_id &&
+            accessIsActive(purchase) && purchase.user_id === order.user_id &&
             purchase.product_id === order.product_id &&
             purchase.order_id === order.id
         )
@@ -555,5 +576,6 @@ module.exports = {
   COMPATIBILITY_RELATIONSHIP_TYPES,
   normalizeCompatibilityProfile,
   compatibilityProfileKey,
+  reportAccessDeadline,
   createOrderStore,
 };

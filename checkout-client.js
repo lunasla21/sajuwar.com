@@ -50,7 +50,7 @@
     const p = selected(); if (!p) return; syncProfileFields(); syncCompatibilityProfile();
     $('selectedProductName').textContent = p.name;
     $('amount').textContent = money(p.amount);
-    $('deliveryPeriod').textContent = p.id === 'saju_lecture' ? '제공 일정 및 이용기간 확정 전으로 신규 구매를 받지 않습니다.' : '결제 승인(무통장입금은 입금 확인) 후 분석 대상 1건의 디지털 리포트 이용권을 제공합니다. 분석 생성 후 열람 및 지원되는 상품의 PDF 저장이 가능합니다.';
+    $('deliveryPeriod').textContent = p.id === 'saju_lecture' ? '제공 일정 및 이용기간 확정 전으로 신규 구매를 받지 않습니다.' : '결제 승인(무통장입금은 입금 확인) 후 분석 대상 1건의 디지털 리포트 이용권을 제공합니다. 결제 승인일(무통장입금은 입금 확인일)부터 3개월 동안 구매한 리포트를 추가 결제 없이 다시 열람할 수 있습니다. 지원되는 상품은 PDF 저장이 가능합니다.';
     $('description').replaceChildren(...(descriptions[p.id] || []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
     $('loginLink').href = '/login.html?return=' + encodeURIComponent(returnPath());
     history.replaceState(null, '', returnPath());
