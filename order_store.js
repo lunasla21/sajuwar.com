@@ -19,9 +19,9 @@ pet_bond:{"id":"pet_bond","name":"우리 강아지 견생 사용설명서","type
 pet_master:{"id":"pet_master","name":"견생 마스터북 : 너와 나의 운명","type":"pet_report","amount":9900,"accessUrl":"/pet-saju.html?product=pet_master"},
   premium_report: {
     id: "premium_report",
-    name: "1,000원 사주 · 내 사주 전장 열기",
+    name: "1,900원 사주 · 내 사주 전장 열기",
     type: "report",
-    amount: 1000,
+    amount: 1900,
     accessUrl: "/report-view.html?product=premium_report",
   },
   premium_ai_report: {

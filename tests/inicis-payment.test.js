@@ -39,8 +39,8 @@ test('staging PC verified success grants no entitlement; replay makes no PG call
   const f=fixture(t);
   const start=await f.start();assert.equal(start.code,200);
   const fields=start.data.fields,order=f.store.findOrder(fields.oid),state=new URL(fields.returnUrl).searchParams.get('state');
-  assert.equal(order.payment_method,'inicis');assert.equal(fields.price,'1000');
-  f.replies.push({resultCode:'0000',mid:'INIpayTest',MOID:order.id,TotPrice:'1000',payMethod:'Card',tid:'TIDTEST01'});
+  assert.equal(order.payment_method,'inicis');assert.equal(fields.price,'1900');
+  f.replies.push({resultCode:'0000',mid:'INIpayTest',MOID:order.id,TotPrice:'1900',payMethod:'Card',tid:'TIDTEST01'});
   const body={resultCode:'0000',mid:'INIpayTest',orderNumber:order.id,authToken:'FAKEAUTH',idc_name:'stg',authUrl:'https://stgstdpay.inicis.com/approve',netCancelUrl:'https://stgstdpay.inicis.com/cancel'};
   const req={params:{device:'pc'},query:{state},body};
   assert.equal((await f.invoke('POST /api/inicis/return/:device',req)).code,303);
@@ -68,4 +68,12 @@ test('wrong approval amount triggers network cancel and no entitlement; maliciou
   body.authUrl='https://fcstdpay.inicis.com/approve';f.replies.push({resultCode:'0000',mid:'FAKELIVE01',MOID:order.id,TotPrice:'999',payMethod:'Card',tid:'TIDMOCK001'},{resultCode:'0000'});
   assert.equal((await f.invoke('POST /api/inicis/return/:device',{params:{device:'pc'},query:{state},body})).code,303);
   assert.equal(f.calls.length,2);assert.equal(f.store.findOrder(order.id).inicis_stage,'net_canceled');assert.equal(f.purchase(order),false);
+});
+
+test('new human basic report mobile checkout uses the 1,900 KRW order amount', async t => {
+  const f=fixture(t,'live'), start=await f.start('mobile','premium_report');
+  assert.equal(start.code,200);
+  assert.equal(String(start.data.fields.P_AMT),'1900');
+  assert.equal(f.store.findOrder(start.data.fields.P_OID).amount,1900);
+  assert.equal(f.calls.length,0);
 });

@@ -26,7 +26,7 @@ test('public analysis aliases return a bounded preview, even with forged develop
     assert.ok(r.data.preview.type && r.data.preview.weapon && r.data.preview.summary);
     assert.ok(r.data.result.length < 500);
     for (const key of ['daewoon', 'sewoon', 'dailyLuck', 'analysisEvidence', 'developer_debug']) assert.equal(r.data[key], undefined);
-    assert.equal(r.data.pillars.hour, '미상'); assert.equal(r.data.upgrade.amount, 1000);
+    assert.equal(r.data.pillars.hour, '미상'); assert.equal(r.data.upgrade.amount, 1900);
   }
 });
 test('preview types follow calculated stems and do not expose full report data', () => {
@@ -111,5 +111,5 @@ test('free dossier personalizes the weapon, battlefield and next question withou
   assert.notEqual(dossier.next.title, otherWeapon.preview.dossier.next.title);
   assert.deepEqual(dossier, changedHour.preview.dossier);
   assert.equal(preview.upgrade.url, '/payment.html?product=premium_report');
-  assert.equal(preview.upgrade.amount, 1000);
+  assert.equal(preview.upgrade.amount, 1900);
 });

@@ -1,4 +1,5 @@
 const { buildFreeDossier } = require('./free_dossier');
+const { PRODUCTS } = require('./order_store');
 
 // Bounded preview: day-stem archetype plus actual month and day-branch roles.
 const TYPES = {
@@ -56,6 +57,6 @@ function buildFreePreview({ name, pillars, timeUnknown = false, calendarType = '
   const battle = `${surface} 오행은 서로 돕고 견제합니다.${underground} 실제 세력은 계절과 서로 얽힌 배치까지 겹쳐 읽어야 드러납니다.`;
   const questions = ['내 사주에서 반드시 살려야 하는 글자는 무엇일까?', '나에게 맞는 재물·직업·인연의 방향은 무엇일까?', '현재 대운은 내 전장에 어떤 환경을 만드는가?'];
   const dossier = buildFreeDossier({ stem, branch, season, monthRole, dayBranch, dayRole, counts, total, leaders, pillars, timeUnknown, sewoon });
-  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null,dossier},result:dossier ? [dossier.hook,...dossier.cards.map(c=>c.title+'\n'+c.body)].join('\n\n') : [basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:1000,url:'/payment.html?product=premium_report'}};
+  return {access_level:'preview',preview:{type,baseType,weapon,summary,basis,battle,stem,season,image,counts,total,questions,profileKey,monthRole:roles[monthRole]||null,dayRole:roles[dayRole]||null,dossier},result:dossier ? [dossier.hook,...dossier.cards.map(c=>c.title+'\n'+c.body)].join('\n\n') : [basis,battle,summary].join('\n'),pillars:{...pillars,...(timeUnknown?{hour:'미상'}:{})},timeUnknown,calendarType,upgrade:{product_id:'premium_report',amount:PRODUCTS.premium_report.amount,url:'/payment.html?product=premium_report'}};
 }
 module.exports = { buildFreePreview };
