@@ -6,7 +6,7 @@ require("dotenv").config();
 
 const OpenAI = require("openai");
 const { Solar, Lunar } = require("lunar-javascript");
-const { calculateFourPillars, lunarToSolar } = require("manseryeok");
+const { calculateFourPillars, lunarToSolar, getSolarTermsOfYear } = require("manseryeok");
 const { buildAiBrainContext } = require("./dataset_loader");
 const { PRODUCTS, COMPATIBILITY_PRODUCT_IDS, createOrderStore } = require("./order_store");
 const { buildCompatibilityReport } = require("./compatibility_report");
@@ -802,6 +802,20 @@ function makeSewoon(startYear = new Date().getFullYear()) {
   };
 }
 
+// Use the very same minute-precision 절입 data as the natal calculator.
+function masterSewoonYear(date = new Date()) {
+  const civilYear = Number(new Intl.DateTimeFormat('en', {timeZone:'Asia/Seoul',year:'numeric'}).format(date));
+  const start = getSolarTermsOfYear(civilYear).find(term => term.hanja === '立春')?.date;
+  if (!(start instanceof Date) || !Number.isFinite(start.getTime())) throw new Error('입춘 기준을 확인할 수 없습니다.');
+  return date < start ? civilYear - 1 : civilYear;
+}
+
+// A resumed generation keeps its original reference instant. Older checkpoints
+// intentionally fail the new versioned fingerprint, but finished reports are unaffected.
+function masterReferenceInstant(checkpoint, now = new Date()) {
+  return checkpoint && Number.isFinite(Date.parse(checkpoint.referenceAt)) ? new Date(checkpoint.referenceAt) : now;
+}
+
 function getKoreaDateParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Seoul",
@@ -985,7 +999,9 @@ async function handleAnalyze(req, res) {
 
     const pillarsRaw = getSaju(year, month, day, hour, minute, safeCalendar);
     const daewoon = makeDaewoon(pillarsRaw.eightChar, gender);
-    const sewoon = makeSewoon(new Date().getFullYear());
+    const developerPreview = isDeveloperPreviewRequest(req);
+    const masterReference = paidProductId === "master_intelligence_report" && (paidReport || developerPreview) ? masterReferenceInstant(req.masterJob?.checkpoint) : null;
+    const sewoon = makeSewoon(masterReference ? masterSewoonYear(masterReference) : new Date().getFullYear());
     const dailyLuck = makeDailyLuck();
 
     const pillars = {
@@ -998,7 +1014,6 @@ async function handleAnalyze(req, res) {
 
     const calendarLabel = safeCalendar === "lunar" ? "음력" : "양력";
     const genderLabel = gender === "male" ? "남성" : "여성";
-    const developerPreview = isDeveloperPreviewRequest(req);
     if (!paidReport && !developerPreview) {
       res.set("Cache-Control", "no-store");
       const preview = require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list });
@@ -1254,7 +1269,7 @@ async function handleAnalyze(req, res) {
 
     if (paidProductId === "master_intelligence_report" && (paidReport || developerPreview)) {
       if (!client) return res.status(503).json({result:"마스터북 생성 서비스가 일시적으로 준비되지 않았습니다. 동일 구매권한으로 다시 시도할 수 있습니다."});
-      const currentYear = Number(getKoreaDateParts().year);
+      const currentYear = masterSewoonYear(masterReference);
       const annual = makeSewoon(currentYear + 1);
       const current = makeSewoon(currentYear).list[0];
       const dayStem = pillars.day[0];
@@ -1278,7 +1293,7 @@ async function handleAnalyze(req, res) {
         "최우선 고정 십성표 (일간 "+dayStem+"): "+stemFacts,
         "최우선 고정 지장간표: "+branchFacts,
         "대운 계산 결과: "+JSON.stringify(daewoon),
-        "현재 세운: "+JSON.stringify(current),
+        "현재 세운은 한국 표준시 입춘 절입 기준이며 양력 1월 1일에 변경하지 않는다. 현재 세운: "+JSON.stringify(current),
         "현재 대운: "+JSON.stringify(currentCycle||null),
         "다음 대운: "+JSON.stringify(nextCycle||null),
         "향후 10년 세운 및 해당 대운 계산 결과: "+JSON.stringify(annualFacts),
@@ -1425,7 +1440,7 @@ async function handleAnalyze(req, res) {
         for(let offset=23;offset<31;offset+=4)results.push(...await generateBatch(specs.slice(offset,offset+4),"[검수된 연도별 전략]\n"+annualSummary));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
-        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v4",analysis_revision:"deep-opening-2",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
+        const response = {access_level:paidReport?"paid":"developer",product_id:"master_intelligence_report",report_version:"master-battlebook-v4",analysis_revision:"deep-opening-2",calculator_version:"manseryeok-2.0.0",result:report,pillars,daewoon,sewoon:annual,currentSewoon:current,sewoonBasis:"ipchun-kst",sewoonReferenceAt:masterReference.toISOString(),dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,masterAnnualFacts:annualFacts};
         if(paidReport&&paidUser)orderStore.saveReportCache({user_id:paidUser.id,product_id:paidProductId,profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},response,ttl_ms:10*365*24*60*60*1000});
         return res.json(response);
       } catch(error){
@@ -2316,16 +2331,16 @@ const masterJobs = new Map();
 const masterCheckpointDir=path.join(process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),"master-checkpoints");
 function masterCheckpointFile(key){return path.join(masterCheckpointDir,require("crypto").createHash("sha256").update(key).digest("hex")+".json");}
 function loadMasterCheckpoint(key,profile){
-  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-3-custom",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
+  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-3-custom-ipchun-1",...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
   const file=masterCheckpointFile(key);
-  try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
-  return {fingerprint,parts:{},file,updated:Date.now()};
+  try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Number.isFinite(Date.parse(saved.referenceAt))&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
+  return {fingerprint,parts:{},file,referenceAt:new Date().toISOString(),updated:Date.now()};
 }
 function persistMasterCheckpoint(cp){
   fs.mkdirSync(masterCheckpointDir,{recursive:true,mode:0o700});
   cp.updated=Date.now();
   const tmp=cp.file+".tmp";
-  fs.writeFileSync(tmp,JSON.stringify({fingerprint:cp.fingerprint,parts:cp.parts,updated:cp.updated}),{encoding:"utf8",mode:0o600});
+  fs.writeFileSync(tmp,JSON.stringify({fingerprint:cp.fingerprint,parts:cp.parts,referenceAt:cp.referenceAt,updated:cp.updated}),{encoding:"utf8",mode:0o600});
   fs.renameSync(tmp,cp.file);
 }
 
