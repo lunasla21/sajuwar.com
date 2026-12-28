@@ -5,3 +5,5 @@ data/*.json
 SAJUWAR_PRO_library_v2_private.json*
 sajuwar-pro-knowledge.json*
 pro-knowledge.json*
+
+SAJUWAR_MASTER_BOOKS_*_PRIVATE_TEST.json*

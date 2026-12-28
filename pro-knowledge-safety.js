@@ -24,7 +24,8 @@ function createProKnowledgePathGuard(
   return (requestPath) => {
     const normalized = requestPath.toLowerCase();
     return (configuredPath !== '' && matchesFileOrSibling(normalized, configuredPath)) ||
-      privateNames.some((name) => matchesFileOrSibling(path.posix.basename(normalized), name));
+      privateNames.some((name) => matchesFileOrSibling(path.posix.basename(normalized), name)) ||
+      /^sajuwar_master_books_[a-z0-9_-]+_private_test\.json(?:\.|$)/.test(path.posix.basename(normalized));
   };
 }
 

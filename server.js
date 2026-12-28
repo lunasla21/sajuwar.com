@@ -102,7 +102,7 @@ function sendPurchaseRequired(res) {
 }
 
 const isProKnowledgePath = createProKnowledgePathGuard(__dirname);
-const proServerFiles = new Set(["/pro_routes.js", "/pro-chart-engine.js", "/pro-calendar.js", "/pro-relation-engine.js", "/pro-knowledge-safety.js"]);
+const proServerFiles = new Set(["/master-book-knowledge.js", "/pro_routes.js", "/pro-chart-engine.js", "/pro-calendar.js", "/pro-relation-engine.js", "/pro-knowledge-safety.js"]);
 app.use((req, res, next) => {
   let requestPath;
   try { requestPath = path.posix.normalize(decodeURIComponent(req.path).replace(/\\/g, "/").replace(/\/+/g, "/")); }
@@ -1269,6 +1269,12 @@ async function handleAnalyze(req, res) {
       }));
       const currentCycle = cycles.find(d => currentYear >= d.startYear && currentYear <= d.endYear);
       const nextCycle = cycles.find(d => d.startYear > currentYear);
+      const kb = require("./master-book-knowledge");
+      let bookRetriever = null;
+      if (process.env.SAJUWAR_MASTER_BOOKS_ENABLED === "true") {
+        try { bookRetriever = kb.createMasterBookRetriever(kb.loadPublishedLibrary(__dirname)); }
+        catch { return res.status(503).json({result:"저서 기반 전문 통변 자료를 준비 중입니다. 기존 구매권한으로 다시 시도할 수 있습니다."}); }
+      }
       const common = [
         aiBrainContext.prompt, goldenDatasetGuidance, reviewDatasetGuidance,
         getPrivateRulesGuidance(), getReconstructedReadingGuidance(),
@@ -1332,6 +1338,30 @@ async function handleAnalyze(req, res) {
         return {title,n,min,goal,instruction};
       });
       const results=[];
+      const annualOrder=["핵심 전략","대운과 세운","발동 무기",...weaponFields,"재물과 사업","직업과 사회생활","인연과 관계","올해의 전쟁 명령"];
+      const normalizeAnnual=(body,n)=>{
+        if(!(n>=13&&n<=23))return body;
+        return body.split(/\r?\n/).flatMap(line=>{
+          const clean=line.trim().replace(/^#{1,6}\s+/,"").replace(/^[-•]\s+/,"");
+          for(const field of annualOrder){
+            if(clean===field||clean==="["+field+"]")return ["["+field+"]"];
+            const m=clean.match(new RegExp("^(?:\\["+field+"\\]|"+field+")\\s*[:：]\\s*(.*)$"));
+            if(m)return ["["+field+"]",...(m[1]?[m[1]]:[])];
+          }
+          return [line];
+        }).join("\n");
+      };
+      const annualStructure=(body)=>{
+        const lines=body.split(/\r?\n/);const indices=annualOrder.map(f=>lines.reduce((a,l,i)=>l.trim()==="["+f+"]"?[...a,i]:a,[]));
+        for(let i=0;i<annualOrder.length;i++){
+          if(indices[i].length!==1)return (indices[i].length?"필수 항목 중복: ":"필수 항목 누락: ")+annualOrder[i];
+          if(i&&indices[i][0]<=indices[i-1][0])return "필수 항목 순서 오류: "+annualOrder[i];
+          const end=i+1<annualOrder.length?indices[i+1][0]:lines.length;
+          if(annualOrder[i]!=="발동 무기"&&!lines.slice(indices[i][0]+1,end).join("").trim())return "필수 항목 본문 누락: "+annualOrder[i];
+        }
+        return "";
+      };
+      const annualFormat=(n)=>n>=13&&n<=23?"\n[출력 형식 계약] 아래 순서의 대괄호 소제목 15개를 그대로 한 줄씩 사용하고 각 소제목 아래에 해당 본문을 작성한다. [발동 무기]는 하위 8항목의 컨테이너다. 제목 생략·축약·합치기·중복 금지. 모든 항목을 채운다.\n"+annualOrder.map(f=>"["+f+"]").join("\n"):"";
       const validate=(output,spec)=>{
         const lines=output.replace(/\r\n/g,"\n").split("\n");
         const first=(lines.shift()||"").replace(/^\s*#{1,6}\s*/,"").replace(/\*\*/g,"").trim();
@@ -1343,6 +1373,7 @@ async function handleAnalyze(req, res) {
         if(body.replace(/\s/g,"").length<spec.min)return "본문 최소 분량 미달: "+body.replace(/\s/g,"").length+"/"+spec.min;
         if(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\d{1,2}[.)、]\s+\S/m.test(body))return "다른 번호 제목 또는 번호 목록 포함";
         if(spec.n>=13&&spec.n<=23){
+          const structureIssue=annualStructure(body);if(structureIssue)return structureIssue;
           for(const field of yearlyFields)if(!body.includes("["+field+"]"))return "필수 항목 누락: "+field;
           if(!/\[핵심 전략\]\s*[:：]?\s*(공격|확장|방어|준비|전환)/.test(body))return "전략 유형 누락";
           for(const field of weaponFields)if(!body.includes("["+field+"]"))return "무기 발동 근거 누락: "+field;
@@ -1352,13 +1383,20 @@ async function handleAnalyze(req, res) {
         return "";
       };
       try{
-        const generateOne=async(spec,extra="")=>{
+        const generateOne=async(spec,extra="",scope={})=>{
+          const chapterNumber=Number(String(spec.n).split("-")[0]);
+          const facts=kb.factualContext(pillars,hiddenStems,getTenGod,scope.target,scope.cycles||[]);
+          const selections=bookRetriever?bookRetriever.select(pillars,chapterNumber,scope.target,scope.cycles?.[0]):[];
+          if(bookRetriever&&!selections.length)throw Error("저서 근거 검색 결과 부족");
+          const bookContext=bookRetriever?bookRetriever.prompt(selections):"";
+          const factContext=kb.factPrompt(facts);
+          const roadmapGuide=spec.n===30?"\n로드맵 제목은 반드시 "+annualFacts.map(y=>y.year+"년 "+y.ganji).join(", ")+" 각 연도 한 번만 순서대로 사용한다. 현재 연도는 별도 장에서 이미 설명했으므로 로드맵 연도 제목에 포함하지 않는다.":"";
           let feedback="";
           for(let attempt=0;attempt<4;attempt++){
             let completion;
             try{completion=await client.chat.completions.create({
-              model:"gpt-4.1-mini",temperature:0.4,max_tokens:6500,
-              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n제목은 서버에서 삽입한다. 제목 없이 본문만 작성한다.\n"+extra+"\n"+feedback}]
+              ...(bookRetriever?{model:"gpt-6-luna",reasoning_effort:"none",max_completion_tokens:6500,service_tier:"default"}:{model:"gpt-4.1-mini",temperature:0.4,max_tokens:6500}),
+              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+annualFormat(spec.n)+factContext+bookContext+roadmapGuide+"\n제목은 서버에서 삽입한다. 제목 없이 본문만 작성한다.\n"+extra+"\n"+feedback}]
             },{timeout:150000,maxRetries:0});}
             catch(error){feedback="이전 생성 요청 오류. 동일 항목을 다시 작성한다.";if(attempt===3)throw error;continue;}
             const raw=String(completion.choices?.[0]?.message?.content||"").trim().replace(/\*\*/g,"");
@@ -1368,9 +1406,9 @@ async function handleAnalyze(req, res) {
             // Titles are application metadata, not a reason to reject otherwise valid analysis.
             if(first===spec.title || (isSub && first.length<150 && /대운|[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]/.test(first) && (/^\[|^\d|^#/.test(lines[0])||first.length<65))) lines.shift();
             else if(!isSub && /^\d{1,2}[.)、]\s*/.test(first)) lines.shift();
-            const body=lines.join("\n").trim();
+            const body=normalizeAnnual(lines.join("\n").trim(),spec.n);
             const output=spec.title+"\n"+body;
-            const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec);
+            const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec)||kb.factIssue(body,facts)||(spec.n===30?kb.roadmapIssue(body,annualFacts.map(y=>y.year)):"")||(bookRetriever&&!bookRetriever.protects(body,selections)?"비공개 저서 원문 반복 위험":"");
             if(!issue)return output;
             feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 항목 전체를 다시 집필한다.";
           }
@@ -1396,7 +1434,7 @@ async function handleAnalyze(req, res) {
                 const title="["+d.startAge+"~"+d.endAge+"세 / "+d.startYear+"~"+d.endYear+"년 / "+d.ganji+" 대운]";
                 const sub={n:"10-"+(i+j+1),title,min:650,goal:"900~1150",instruction:"이 대운 하나만 분석한다. 천간·지지 각각의 실제 작용, 원국 속 활성·억제 무기와 위치, 전후 대운의 변화 및 성과 유지 조건, 현실 적용을 구체적으로 설명한다. 지나간 사건을 단정하지 않는다. 본문은 번호 목록 없이 작성한다."};
                 const existing=checkpoint?.parts[subkey];if(existing&&!validate(existing,sub))return existing;
-                const result=await generateOne(sub,"대상 대운: "+JSON.stringify(d)+"\n이전 대운: "+JSON.stringify(cycles[i+j-1]||null)+"\n다음 대운: "+JSON.stringify(cycles[i+j+1]||null));
+                const result=await generateOne(sub,"대상 대운: "+JSON.stringify(d)+"\n이전 대운: "+JSON.stringify(cycles[i+j-1]||null)+"\n다음 대운: "+JSON.stringify(cycles[i+j+1]||null),{cycles:[d]});
                 savePart(subkey,result);return result;
               }));
               const failed=parts.find(x=>x.status==="rejected");if(failed)throw failed.reason;
@@ -1406,7 +1444,7 @@ async function handleAnalyze(req, res) {
             const issue=validate(output,spec);if(issue)throw Error("대운 통합 검수 실패: "+issue);
           }else {
             const target = spec.n===13 ? {...current,stemTenGod:getTenGod(dayStem,current.stem),cycles:currentCycle?[currentCycle]:[]} : spec.n>=14&&spec.n<=23 ? annualFacts[spec.n-14] : null;
-            output=await generateOne(spec,extra+(target?"\n[이 장의 확정 대상 연도 및 대운]\n"+JSON.stringify(target)+"\n다른 연도의 대운을 대상 연도의 대운으로 쓰지 않는다.":""));
+            output=await generateOne(spec,extra+(target?"\n[이 장의 확정 대상 연도 및 대운]\n"+JSON.stringify(target)+"\n다른 연도의 대운을 대상 연도의 대운으로 쓰지 않는다.":""),{target,cycles:target?.cycles||(spec.n===11&&currentCycle?[currentCycle]:spec.n===12&&nextCycle?[nextCycle]:[])});
           }
           savePart(key,output);
           if(req.masterJob)req.masterJob.completed+=1;
@@ -1421,7 +1459,7 @@ async function handleAnalyze(req, res) {
           const batch=specs.slice(offset,Math.min(offset+5,23));
           results.push(...await generateBatch(batch));
         }
-        const annualSummary=results.slice(12,23).map(ch=>ch.split("\n").filter((line,i,arr)=>i===0||/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(line)||i>0&&/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(arr[i-1])).join("\n")).join("\n\n");
+        const annualSummary=results.slice(13,23).map(ch=>ch.split("\n").filter((line,i,arr)=>i===0||/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(line)||i>0&&/\[(핵심 전략|핵심 무기|대운 스위치|세운 타이밍|발동 근거|제약 조건|지속성|현실 행동)\]/.test(arr[i-1])).join("\n")).join("\n\n");
         for(let offset=23;offset<31;offset+=4)results.push(...await generateBatch(specs.slice(offset,offset+4),"[검수된 연도별 전략]\n"+annualSummary));
         if(results.length!==31)throw Error("마스터북 전체 목차 누락");
         const report = sanitizeCustomerFacingAttribution(results.join("\n\n"));
@@ -2316,7 +2354,7 @@ const masterJobs = new Map();
 const masterCheckpointDir=path.join(process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),"master-checkpoints");
 function masterCheckpointFile(key){return path.join(masterCheckpointDir,require("crypto").createHash("sha256").update(key).digest("hex")+".json");}
 function loadMasterCheckpoint(key,profile){
-  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-3-custom",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
+  const fingerprint=require("crypto").createHash("sha256").update(JSON.stringify(["master-v4-resume-4-book-grounded",process.env.SAJUWAR_MASTER_BOOKS_ENABLED === "true",getKoreaDateParts().year,...["name","birth","time","gender","calendarType","timeUnknown","birthCountry","birthRegion"].map(k=>profile[k]??null)])).digest("hex");
   const file=masterCheckpointFile(key);
   try{const saved=JSON.parse(fs.readFileSync(file,"utf8"));if(saved.fingerprint===fingerprint&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
   return {fingerprint,parts:{},file,updated:Date.now()};
