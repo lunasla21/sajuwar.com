@@ -374,6 +374,44 @@
 <style id="shop-home-20261213">.shop-home{margin:14px;padding:15px;border-radius:18px;background:#141b28;border:1px solid #39404b;color:#f5f1e9}.shop-intro small{color:#d7b96c;font-size:11px}.shop-intro h2,.shop-heading h2{font-size:clamp(21px,5vw,29px);line-height:1.35;margin:8px 0;color:#f0d29a;letter-spacing:-.04em}.shop-intro p,.shop-heading p{margin:0 0 12px;color:#bfc5ce;font-size:13px}.shop-intro p strong{color:#f0d29a}.shop-start{width:100%;padding:13px 10px;border:0;border-radius:12px;background:#e7c581;color:#171c25;font-weight:800;cursor:pointer;margin:0 0 14px}.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.shop-card{display:block;text-align:left;min-width:0;width:100%;padding:0;overflow:hidden;border:1px solid #3b4452;border-radius:13px;background:#202838;color:#f5f1e9;cursor:pointer}.shop-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.shop-card>div{padding:10px}.shop-card strong,.shop-card small,.shop-card em{display:block;line-height:1.45}.shop-card strong{font-size:14px;letter-spacing:-.035em}.shop-card small{margin-top:4px;color:#bfc5ce;font-size:11px}.shop-card em{font-size:13px;color:#f0d29a;font-weight:800;font-style:normal;margin-top:5px}.shop-heading{margin:24px 0 10px}.shop-all{display:block;margin-top:14px;padding:10px;text-align:center;border:1px solid #8d7954;border-radius:10px;color:#f0d29a;font-size:13px}.shop-proof{padding:16px;background:#202838;border:1px solid #3b4452;border-radius:13px}.shop-proof strong{color:#f0d29a}.shop-proof p{color:#c7ccd5;font-size:13px;line-height:1.7}.shop-proof .shop-start{margin-bottom:0}.shop-card:focus-visible,.shop-start:focus-visible{outline:2px solid #f0d29a;outline-offset:2px}.hero .hero-author .hero-cta{background:#e7c581}.hero .hero-author .hero-copy .author-price{color:#f0d29a;font-weight:800;margin-top:6px}@media(min-width:800px){.shop-home{margin:28px 40px;padding:24px}.shop-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.shop-card strong{font-size:17px}}</style>
 <link rel="stylesheet" href="/consultation-intake.css">
 <script src="/consultation-intake.js"></script>
+<style id="champagne-buttons-20261231">
+/* A brighter, warm metal treatment for actionable buttons only.
+   Preserve all pricing, payment targets, disabled states and layout. */
+:root{--sw-champagne:linear-gradient(135deg,#fff0c9 0%,#f5d587 52%,#e8bd68 100%);--sw-button-ink:#171c29;--sw-button-ivory:#fff5e2;--sw-button-border:#c6a269}
+.hero .hero-cta:not(.loading):not(:disabled),
+.shop-start:not(.loading):not(:disabled),
+.free-banner button:not(.loading):not(:disabled),
+.recon-submit:not(:disabled),
+.dossier-upgrade a,
+.sw-consult .sw-consult-submit:not(:disabled){
+  background:var(--sw-champagne);color:var(--sw-button-ink);
+  border:1px solid #d8b56b;box-shadow:0 4px 17px #e7bd6030;
+  font-weight:800;
+}
+.hero .hero-cta:not(.loading):not(:disabled):hover,
+.shop-start:not(.loading):not(:disabled):hover,
+.free-banner button:not(.loading):not(:disabled):hover,
+.recon-submit:not(:disabled):hover,
+.dossier-upgrade a:hover,.sw-consult .sw-consult-submit:not(:disabled):hover{filter:brightness(1.055);box-shadow:0 4px 20px #e7bd6050}
+.recon-option:not(:disabled),.birth-time-mode:not(:disabled),
+.sw-consult .sw-consult-topics button:not(:disabled),
+.sw-consult .sw-consult-choice:not(:disabled),
+.sw-consult .sw-consult-reset:not(:disabled),
+.dossier-actions button:not(:disabled),.dossier-actions a{
+  background:var(--sw-button-ivory);color:var(--sw-button-ink);
+  border:1px solid var(--sw-button-border);font-weight:650;
+}
+.recon-option.selected:not(:disabled),.birth-time-mode.active:not(:disabled),
+.sw-consult .sw-consult-topics button[aria-pressed="true"]:not(:disabled){
+  background:var(--sw-champagne);color:var(--sw-button-ink);
+  border:2px solid #a77929;box-shadow:inset 0 0 0 1px #fff5db;font-weight:850;
+}
+.dossier-actions button:not(:disabled),.dossier-actions a{padding:7px 13px;border-radius:9px;text-decoration:none}
+.hero .hero-cta:focus-visible,.shop-start:focus-visible,.free-banner button:focus-visible,
+.recon-submit:focus-visible,.recon-option:focus-visible,.birth-time-mode:focus-visible,
+.dossier-upgrade a:focus-visible,.dossier-actions a:focus-visible,.dossier-actions button:focus-visible,
+.sw-consult button:focus-visible{outline:3px solid #ffe2a4;outline-offset:3px}
+</style>
 </head>
 <body>
   <main class="app">
