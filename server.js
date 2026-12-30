@@ -8,6 +8,7 @@ const OpenAI = require("openai");
 const { Solar, Lunar } = require("lunar-javascript");
 const { calculateFourPillars, lunarToSolar, getSolarTermsOfYear } = require("manseryeok");
 const { buildAiBrainContext } = require("./dataset_loader");
+const masterAnnualFormat = require("./master_annual_format");
 const { PRODUCTS, COMPATIBILITY_PRODUCT_IDS, createOrderStore } = require("./order_store");
 const { buildCompatibilityReport } = require("./compatibility_report");
 const compatibilityRules = require("./compatibility_rules");
@@ -1345,8 +1346,7 @@ async function handleAnalyze(req, res) {
       ];
       const yearly = annualFacts.map((y,i)=>(14+i)+". "+y.year+"년 "+y.ganji+" 무기 발동 전략");
       const lastChapters=["24. 재물 전장","25. 직업 전장","26. 사업 전장","27. 인연 전장","28. 성장 전장","29. 이동 전장","30. 10년 무기 발동 로드맵","31. 최종 전쟁 명령"];
-      const yearlyFields=["핵심 전략","대운과 세운","발동 무기","재물과 사업","직업과 사회생활","인연과 관계","올해의 전쟁 명령"];
-      const weaponFields=["핵심 무기","원국 위치","대운 스위치","세운 타이밍","발동 근거","제약 조건","지속성","현실 행동"];
+      const {yearlyFields,weaponFields}=masterAnnualFormat;
       const specs=[...baseChapters,...yearly,...lastChapters].map((title,i)=>{
         const n=i+1;
         let min=650,goal="850~1100",instruction="원국 자체의 성격풀이를 반복하지 않는다. 이 장의 판단이 어떤 무기를 언제 활용할 수 있는지에 연결되는 근거를 설명한다. 실제 간지와 위치를 사용한다.";
@@ -1395,15 +1395,23 @@ async function handleAnalyze(req, res) {
       try{
         const generateOne=async(spec,extra="")=>{
           let feedback="";
+          const annualChapter=spec.n>=13&&spec.n<=23;
           for(let attempt=0;attempt<4;attempt++){
+            // Structured output prevents the model from forgetting required annual headings.
+            // A text retry remains available if the provider rejects the schema.
+            const structured=annualChapter&&attempt!==2;
             let completion;
             try{completion=await client.chat.completions.create({
               model:"gpt-4.1-mini",temperature:0.4,max_tokens:6500,
-              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n제목은 서버에서 삽입한다. 제목 없이 본문만 작성한다.\n"+extra+"\n"+feedback}]
+              ...(structured?{response_format:masterAnnualFormat.schema}:{}),
+              messages:[{role:"system",content:system+"\n이번 작업은 마스터북 단일 항목 집필이다. 지정 제목과 최소 분량을 우선하고, 반복과 허구를 금지한다."},{role:"user",content:common+"\n[이번 항목]\n"+spec.title+"\n본문 공백 제외 최소 "+spec.min+"자, 목표 "+spec.goal+"자. "+spec.instruction+"\n제목은 서버에서 삽입한다. 제목 없이 본문만 작성한다.\n"+extra+"\n"+feedback+(annualChapter?"\n"+masterAnnualFormat.annualOutputInstruction(structured):"")}]
             },{timeout:150000,maxRetries:0});}
             catch(error){feedback="이전 생성 요청 오류. 동일 항목을 다시 작성한다.";if(attempt===3)throw error;continue;}
-            const raw=String(completion.choices?.[0]?.message?.content||"").trim().replace(/\*\*/g,"");
-            const lines=raw.split(/\r?\n/);
+            const raw=String(completion.choices?.[0]?.message?.content||"").trim();
+            const structuredBody=structured?masterAnnualFormat.renderAnnualJSON(raw):null;
+            if(structured&&!structuredBody){feedback="이전 결과 검수 실패: JSON 필수 항목 또는 핵심 전략 누락. 모든 필드에 실제 해석을 작성한다.";continue;}
+            const formatted=(structuredBody||raw).replace(/\*\*/g,"");
+            const lines=(annualChapter?masterAnnualFormat.normalizeAnnualText(formatted):formatted).split(/\r?\n/);
             const first=(lines[0]||"").replace(/^\s*#{1,6}\s*/,"").trim();
             const isSub=typeof spec.n==="string"&&spec.n.startsWith("10-");
             // Titles are application metadata, not a reason to reject otherwise valid analysis.
@@ -1411,7 +1419,7 @@ async function handleAnalyze(req, res) {
             else if(!isSub && /^\d{1,2}[.)、]\s*/.test(first)) lines.shift();
             const body=lines.join("\n").trim();
             const output=spec.title+"\n"+body;
-            const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":validate(output,spec);
+            const issue=completion.choices?.[0]?.finish_reason==="length"?"출력 제한":(annualChapter?masterAnnualFormat.annualSectionsIssue(body):"")||validate(output,spec);
             if(!issue)return output;
             feedback="이전 결과 검수 실패: "+issue+". 조건을 충족하도록 이 항목 전체를 다시 집필한다.";
           }
