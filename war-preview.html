@@ -372,6 +372,8 @@
   @media(min-width:700px){.dossier-signals{padding:0}.dossier-signals li{padding:24px}}
 </style><style id="author-first-20261213">.hero .hero-author{background:#0b0f17;overflow:hidden}.hero .hero-author::before{background:linear-gradient(180deg,transparent 30%,rgba(11,15,23,.07) 43%,rgba(11,15,23,.80) 57%,#0b0f17 69%);z-index:1;pointer-events:none}.hero .hero-author .author-hero-art{position:absolute;inset:0 0 38%;z-index:0;background:#0b0f17}.hero .hero-author .author-hero-art img{width:100%;height:100%;display:block;object-fit:contain;object-position:center top}.hero .hero-author .hero-copy{position:relative;z-index:2}.hero .hero-author h1{font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;font-weight:900;font-size:clamp(25px,5vw,50px);line-height:1.18;color:#f8f2e8;word-break:keep-all;letter-spacing:-.045em}.hero .hero-author h1 span,.hero .hero-author .eyebrow{color:#e8c785}.hero .hero-author .eyebrow{font-size:10px;letter-spacing:.09em;margin-bottom:9px}.hero .hero-author .author-credentials{color:#f1dba9;font-weight:700;margin-bottom:7px;font-size:13px}.hero .hero-author .author-description{font-size:12px;line-height:1.5;color:#c8c9ce}.hero .hero-author .author-price{font-size:12px;margin-top:8px;font-weight:700;color:#e8c785}.hero .hero-author .hero-cta{background:#e7c581;color:#131925;margin-top:14px}.hero .dot.active{background:#e7c581}@media(min-width:800px){.hero .hero-author .author-hero-art{inset:0 0 0 43%}.hero .hero-author .author-hero-art img{object-position:right center}.hero .hero-author::before{background:linear-gradient(90deg,#0b0f17 0%,#0b0f17 42%,rgba(11,15,23,.75) 48%,transparent 61%)}.hero .hero-author .hero-copy{max-width:48%;margin-block:auto}.hero .hero-author .eyebrow{font-size:12px;margin-bottom:18px}.hero .hero-author .author-credentials{font-size:16px;margin-bottom:13px}.hero .hero-author .author-description{font-size:16px;line-height:1.7}.hero .hero-author .author-price{font-size:15px;margin-top:12px}.hero .hero-author .hero-cta{margin-top:23px}}</style>
 <style id="shop-home-20261213">.shop-home{margin:14px;padding:15px;border-radius:18px;background:#141b28;border:1px solid #39404b;color:#f5f1e9}.shop-intro small{color:#d7b96c;font-size:11px}.shop-intro h2,.shop-heading h2{font-size:clamp(21px,5vw,29px);line-height:1.35;margin:8px 0;color:#f0d29a;letter-spacing:-.04em}.shop-intro p,.shop-heading p{margin:0 0 12px;color:#bfc5ce;font-size:13px}.shop-intro p strong{color:#f0d29a}.shop-start{width:100%;padding:13px 10px;border:0;border-radius:12px;background:#e7c581;color:#171c25;font-weight:800;cursor:pointer;margin:0 0 14px}.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.shop-card{display:block;text-align:left;min-width:0;width:100%;padding:0;overflow:hidden;border:1px solid #3b4452;border-radius:13px;background:#202838;color:#f5f1e9;cursor:pointer}.shop-card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}.shop-card>div{padding:10px}.shop-card strong,.shop-card small,.shop-card em{display:block;line-height:1.45}.shop-card strong{font-size:14px;letter-spacing:-.035em}.shop-card small{margin-top:4px;color:#bfc5ce;font-size:11px}.shop-card em{font-size:13px;color:#f0d29a;font-weight:800;font-style:normal;margin-top:5px}.shop-heading{margin:24px 0 10px}.shop-all{display:block;margin-top:14px;padding:10px;text-align:center;border:1px solid #8d7954;border-radius:10px;color:#f0d29a;font-size:13px}.shop-proof{padding:16px;background:#202838;border:1px solid #3b4452;border-radius:13px}.shop-proof strong{color:#f0d29a}.shop-proof p{color:#c7ccd5;font-size:13px;line-height:1.7}.shop-proof .shop-start{margin-bottom:0}.shop-card:focus-visible,.shop-start:focus-visible{outline:2px solid #f0d29a;outline-offset:2px}.hero .hero-author .hero-cta{background:#e7c581}.hero .hero-author .hero-copy .author-price{color:#f0d29a;font-weight:800;margin-top:6px}@media(min-width:800px){.shop-home{margin:28px 40px;padding:24px}.shop-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.shop-card strong{font-size:17px}}</style>
+<link rel="stylesheet" href="/consultation-intake.css">
+<script src="/consultation-intake.js"></script>
 </head>
 <body>
   <main class="app">
@@ -536,6 +538,27 @@
           <h3 id="dossierMissionTitle"></h3>
           <p id="dossierMissionBody"></p>
         </section>
+        <section class="sw-consult" id="swConsult" aria-labelledby="swConsultTitle">
+          <div class="sw-consult-hero"><div><small>SAJU WAR · AI STRATEGIST</small><h3 id="swConsultTitle">당신의 다음 작전을<br>함께 정해볼까요?</h3><p>타고난 팔자가 전부는 아닙니다. 지금의 고민부터 이야기해 주세요.</p></div></div>
+          <div class="sw-consult-inner">
+            <p class="sw-consult-chart" id="swConsultChart"></p>
+            <div class="sw-consult-log" id="swConsultLog" role="log" aria-live="polite"></div>
+            <form id="swConsultForm">
+              <div class="sw-consult-topics" role="group" aria-label="상담 주제">
+                <button type="button" data-topic="money">재물·사업</button><button type="button" data-topic="career">직업·진로</button><button type="button" data-topic="relation">연애·인연</button><button type="button" data-topic="timing">대운·세운</button><button type="button" data-topic="other" aria-pressed="true">나만의 고민</button>
+              </div>
+              <label for="swConsultQuestion">지금 어떤 고민이 있나요?</label>
+              <textarea id="swConsultQuestion" maxlength="500" minlength="2" placeholder="예: 새로운 사업을 시작할지, 지금 일에 집중할지 고민이에요." required></textarea>
+              <p class="sw-consult-privacy">무료 고민 정리 · 이 질문은 현재 화면에서만 처리되며 전송하거나 저장하지 않습니다. 실명·연락처 등 개인정보는 쓰지 마세요.</p>
+              <p class="sw-consult-error" id="swConsultError" role="alert"></p>
+              <button class="sw-consult-submit" type="submit">전략관에게 고민 이야기하기 →</button>
+            </form>
+            <div class="sw-consult-options" id="swConsultOptions"></div>
+            <section class="sw-consult-summary" id="swConsultSummary" hidden></section>
+            <div class="sw-consult-lock" id="swConsultLock" hidden><strong>심층 1:1 AI 통변 · 준비 중</strong><p>원국과 실제 고민을 연결하는 개인 맞춤 AI 답변은 준비 중입니다. 현재는 무료 질문과 고민 정리만 가능하며 결제나 크레딧 차감은 발생하지 않습니다.</p></div>
+            <button class="sw-consult-reset" id="swConsultReset" type="button">새 고민 이야기하기</button>
+          </div>
+        </section>
         <section class="dossier-upgrade" aria-labelledby="dossierNextTitle">
           <p class="dossier-price"><span>심층 원국 리포트</span><strong>1,900원</strong></p>
           <h3 id="dossierNextTitle"></h3>
@@ -609,7 +632,7 @@
     catalog.addEventListener("click",event=>{const productCard=event.target.closest("[data-product]");const freeCard=event.target.closest("[data-free]");if(productCard){closeCatalog();openPaidProduct(productCard.dataset.product)}else if(freeCard){closeCatalog();document.querySelector(".open-recon").click()}});
     document.getElementById("characterStage").addEventListener("click",()=>{clearTimeout(characterTimer);productModal.classList.add("reveal")});
     const recon=document.getElementById("recon"),reconSteps=[...document.querySelectorAll(".recon-step")],reconState={calendar:"solar",gender:""};
-    function showRecon(name){reconSteps.forEach(step=>step.classList.toggle("active",step.dataset.recon===name));recon.scrollTop=0}
+    function showRecon(name){if(name!=="result")window.clearConsultationIntake?.();reconSteps.forEach(step=>step.classList.toggle("active",step.dataset.recon===name));recon.scrollTop=0}
     let reconCompletionTracked=false;
     const reconResultStep=document.querySelector('[data-recon="result"]');
     new MutationObserver(()=>{if(reconResultStep.classList.contains("active")&&!reconCompletionTracked){reconCompletionTracked=true;window.sajuwarTrack?.("free_recon_complete","무료 정찰 완료")}}).observe(reconResultStep,{attributes:true,attributeFilter:["class"]});
@@ -648,7 +671,11 @@
       recon.classList.add("open"); document.body.style.overflow = "hidden"; showRecon("form");
     });
 
+    const consultation=window.SajuwarConsultation?.mount(document.getElementById("swConsult"));
+    window.clearConsultationIntake=()=>consultation?.clear();
+    let consultationRun=0;
     function renderReconResult(data, payload) {
+      consultation?.reset(data.pillars,data.preview?.dossier,String(consultationRun));
       const pillars = data.pillars || {};
       const preview = data.preview || {};
       const dossier = preview.dossier || {};
@@ -783,6 +810,7 @@
       if (!name) return alert("이름을 입력해주세요.");
       if (!reconState.gender) return alert("성별을 선택해주세요.");
       const timeUnknown = document.getElementById("reconTimeUnknown").checked;
+      consultationRun++;
       showRecon("scan");
       let percent = 0;
       const percentEl = document.getElementById("scanPercent");
