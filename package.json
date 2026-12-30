@@ -9,6 +9,7 @@
     "lunar-javascript": "^1.7.7",
     "manseryeok": "^2.0.0",
     "node-fetch": "^3.3.2",
-    "openai": "^6.34.0"
+    "openai": "^6.34.0",
+    "web-push": "4.0.0"
   }
 }

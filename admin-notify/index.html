@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#101b2b">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="사주전쟁 알림">
+<link rel="manifest" href="/admin-notify/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/admin-notify/icon-180.png">
+<title>사주전쟁관 | 입금 알림</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101b2b;color:#f7ead0;font-family:system-ui,-apple-system,sans-serif;line-height:1.6}main{max-width:500px;margin:auto;padding:32px 20px max(32px,env(safe-area-inset-bottom))}small{color:#d6b87e;letter-spacing:.12em}h1{font-size:30px;line-height:1.25;margin:6px 0 16px}.card{background:#1b283a;border:1px solid #42536a;padding:20px;border-radius:18px;margin:16px 0}label{display:block;font-weight:700}input,button{width:100%;font:inherit;min-height:48px;border-radius:10px;padding:12px;margin-top:8px}input{border:1px solid #728199;background:#111d2d;color:white}button{border:0;background:#d6b87e;color:#101b2b;font-weight:800;cursor:pointer}button.secondary{background:#304358;color:#f6e7ca}button:disabled{opacity:.45;cursor:default}p{margin:8px 0;color:#d7dce4}#status{min-height:3em;color:#fae0a9;white-space:pre-line}.count{font-size:28px;font-weight:800}.note{font-size:14px;color:#bcc7d5}.steplist{padding-left:22px}.hidden{display:none}a{color:#f0d598}
+</style>
+</head>
+<body><main>
+<small>SAJU WAR · ADMIN ONLY</small><h1>입금 확인 알림</h1>
+<p>고객이 입금 완료를 알리면 휴대폰에 확인 요청을 보냅니다. 실제 입금 확인과 승인은 기존 관리자 페이지에서 직접 진행하세요.</p>
+<section class="card" id="installHelp"><strong>아이폰에서 처음 설정할 때</strong><ol class="steplist"><li>Safari에서 이 주소를 여세요.</li><li>공유 → 홈 화면에 추가 → 웹 앱으로 열기.</li><li>홈 화면의 사주전쟁 알림 아이콘을 열어 아래 설정을 진행하세요.</li></ol></section>
+<section class="card"><label for="key">관리자 키</label><input id="key" type="password" autocomplete="off" placeholder="기존 관리자 키 입력" maxlength="512"><button id="verify">관리자 인증</button><p class="note">관리자 키는 이 페이지의 현재 입력란에서만 사용하며 주소나 알림에 포함하지 않습니다.</p></section>
+<section class="card"><div>입금 확인 요청 대기</div><div class="count" id="pending">—</div><p id="devices" class="note">관리자 인증 후 등록 상태를 확인하세요.</p><button id="enable" disabled>이 아이폰 알림 켜기</button><button id="test" class="secondary" disabled>테스트 알림 보내기</button><button id="disable" class="secondary" disabled>이 기기 알림 해제</button><p id="status" role="status" aria-live="polite"></p></section>
+<p class="note">알림에는 고객 이름·연락처·주문 상세를 표시하지 않습니다. 집중 모드나 알림 설정에 따라 수신이 지연될 수 있습니다.</p>
+</main><script src="/admin-notify/client.js" defer></script></body></html>

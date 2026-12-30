@@ -45,6 +45,12 @@ const orderStore = createOrderStore(__dirname);
 const userStore = createUserStore(__dirname);
 const strategyStore = createStrategyStore(__dirname);
 const analyticsStore = createAnalyticsStore(__dirname);
+const adminPush = require("./admin_push").createAdminPush({
+  dataDir: process.env.SAJUWAR_DATA_DIR || path.join(__dirname, "data"),
+  listOrders: () => orderStore.listOrders(),
+  waitingStatus: orderStore.ORDER_STATUS.WAITING
+});
+
 
 async function notifyAdmin(event, payload = {}) {
   const webhookUrl = String(process.env.SAJUWAR_ORDER_WEBHOOK_URL || "").trim();
@@ -113,6 +119,7 @@ app.use((req, res, next) => {
     requestPath === "/review_dataset.jsonl" ||
     requestPath === "/compatibility_rules.js" ||
     requestPath === "/compatibility_report.js" ||
+    requestPath === "/admin_push.js" || requestPath.includes("/.admin-push/") ||
     ["/inicis_routes.js","/inicis_crypto.js","/pg_settings.js"].includes(requestPath) ||
     requestPath.startsWith("/data/") ||
     requestPath.startsWith("/golden_dataset/") ||
@@ -223,6 +230,36 @@ function requireAdmin(req, res) {
   res.status(403).json({ error: "Admin access required" });
   return false;
 }
+
+// Admin-only Web Push; no customer data leaves the server.
+function requirePushAdmin(req, res) {
+  res.set("Cache-Control", "no-store");
+  const supplied = req.get("x-sajuwar-admin-key") || "";
+  const a = Buffer.from(supplied), b = Buffer.from(adminKey);
+  if (b.length && a.length === b.length && require("node:crypto").timingSafeEqual(a,b)) return true;
+  res.status(403).json({error:"관리자 인증이 필요합니다."}); return false;
+}
+function pushFailure(res,error) {
+  const code=error.status || 503;
+  res.status(code).json({error:error.status ? error.message : "알림 서버 설정을 사용할 수 없습니다."});
+}
+app.get("/api/admin/push/info", (req,res) => {
+  if (!requirePushAdmin(req,res)) return;
+  try {res.json(adminPush.info());} catch(e) {pushFailure(res,e);}
+});
+app.post("/api/admin/push/subscribe", (req,res) => {
+  if (!requirePushAdmin(req,res)) return;
+  try {res.json(adminPush.subscribe(req.body));} catch(e) {pushFailure(res,e);}
+});
+app.post("/api/admin/push/unsubscribe", (req,res) => {
+  if (!requirePushAdmin(req,res)) return;
+  try {adminPush.unsubscribe(String(req.body?.deviceId || "")); res.json({ok:true});}
+  catch(e) {pushFailure(res,e);}
+});
+app.post("/api/admin/push/test", async (req,res) => {
+  if (!requirePushAdmin(req,res)) return;
+  try {res.json(await adminPush.test(String(req.body?.deviceId || "")));} catch(e) {pushFailure(res,e);}
+});
 
 function ensureReviewDatasetFile() {
   if (!fs.existsSync(reviewDatasetPath)) {
@@ -1906,6 +1943,8 @@ app.post("/api/orders/:id/deposit-complete", (req, res) => {
       phone: order.phone,
     });
     res.json({ order });
+    // Reconcile reported and still-pending bank transfers; no approval or charge.
+    void adminPush.flush();
   } catch (error) {
     res.status(error.status || 500).json({ error: error.message });
   }
@@ -2513,6 +2552,8 @@ function getProRules(charts, question) {
 require("./pro_routes").registerPro(app, { getAuthUser, getProRules, requireAdmin, makeSewoon, getTenGod, hiddenStems, stemElement, branchElement, client, createChatCompletionWithTimeout });
 
 if (require.main === module) {
+  const pushTimer = setInterval(() => void adminPush.flush(), 30000);
+  pushTimer.unref();
   app.listen(PORT, () => {
     console.log(`사주전쟁 서버 실행 중: http://localhost:${PORT}`);
   });
