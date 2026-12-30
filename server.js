@@ -1000,6 +1000,7 @@ async function handleAnalyze(req, res) {
       ? requestedProductId
       : "premium_report";
     let paidUser = null;
+    let reportPurchase = null;
 
     if (!name || !birth || !time || !gender) {
       return res.status(400).json({
@@ -1013,7 +1014,7 @@ async function handleAnalyze(req, res) {
       if (!user) return;
       paidUser = user;
       try {
-        orderStore.ensureReportProfileAccess({
+        reportPurchase = orderStore.ensureReportProfileAccess({
           user_id: user.id,
           product_id: paidProductId,
           order_id: req.body?.order_id,
@@ -1038,7 +1039,18 @@ async function handleAnalyze(req, res) {
     const daewoon = makeDaewoon(pillarsRaw.eightChar, gender);
     const developerPreview = isDeveloperPreviewRequest(req);
     const masterReference = paidProductId === "master_intelligence_report" && (paidReport || developerPreview) ? masterReferenceInstant(req.masterJob?.checkpoint) : null;
-    const sewoon = makeSewoon(masterReference ? masterSewoonYear(masterReference) : new Date().getFullYear());
+    // The annual product is explicitly the advertised campaign, not the
+    // calendar year at the moment of report generation. Existing purchasers
+    // retain their previous report year and cached report data.
+    let campaignYear = null;
+    if (paidProductId === "premium_ai_report" && (paidReport || developerPreview)) {
+      const previousOrder = reportPurchase ? orderStore.findOrder(reportPurchase.order_id) : null;
+      const existingYear = reportPurchase?.report_cache?.campaign_year || reportPurchase?.report_cache?.sewoon?.list?.[0]?.year;
+      const legacyDate = previousOrder?.ordered_at || reportPurchase?.activated_at;
+      const legacyYear = Number.isFinite(Date.parse(legacyDate)) ? Number(getKoreaDateParts(new Date(legacyDate)).year) : null;
+      campaignYear = previousOrder?.campaign_year || (reportPurchase ? existingYear || legacyYear || masterSewoonYear() : PRODUCTS.premium_ai_report.campaign_year);
+    }
+    const sewoon = makeSewoon(campaignYear ?? (masterReference ? masterSewoonYear(masterReference) : new Date().getFullYear()));
     const dailyLuck = makeDailyLuck();
 
     const pillars = {
@@ -1544,7 +1556,7 @@ ${sewoon.startInfo}
 ${sewoon.list.map((s) => `${s.year}년 ${s.ganji}: 천간 ${s.stemElement}, 지지 ${s.branchElement} / ${s.theme}`).join("\n")}
 
 너는 "사주전쟁 SAJU WAR"의 프리미엄 리포트 작가다.
-상품 유형: ${paidProductId === "master_intelligence_report" ? "인생 전장 마스터북: 원국의 전장과 핵심·숨은 무기, 제공된 대운과 세운을 연결해 장기 전략과 시기별 선택지를 특히 깊이 분석한다. 실제 제공된 운의 범위만 사용하고 없는 월운이나 사건은 만들어내지 않는다." : "개인 맞춤 전략 리포트: 사주 근거를 전장, 무기, 숨은 아이템, 대운 스위치와 세운 타이밍으로 이해하기 쉽게 연결한다."}
+상품 유형: ${campaignYear ? campaignYear + "년 연간 전선 전략서: " + sewoon.list[0].ganji + " 세운을 중심으로 원국과 대운을 연결한다. 대상 연도는 입춘부터 다음 입춘 전까지이며, 입춘 전의 세운은 직전 연도임을 구분한다. 실제 현재 연도와 분석 대상 연도를 혼동하지 말고, 제공된 간지를 유지한다." : paidProductId === "master_intelligence_report" ? "인생 전장 마스터북: 원국의 전장과 핵심·숨은 무기, 제공된 대운과 세운을 연결해 장기 전략과 시기별 선택지를 특히 깊이 분석한다. 실제 제공된 운의 범위만 사용하고 없는 월운이나 사건은 만들어내지 않는다." : "개인 맞춤 전략 리포트: 사주 근거를 전장, 무기, 숨은 아이템, 대운 스위치와 세운 타이밍으로 이해하기 쉽게 연결한다."}
 
 핵심 세계관:
 - 사주팔자 자체가 목화토금수 오행의 전쟁터다. 원국은 타고난 전장이다.
@@ -1581,7 +1593,7 @@ SAJUWAR 해석 원칙:
 9. 직업운, 사업운, 브랜드 전략
 10. 연애운과 관계 패턴
 11. 건강운은 진단처럼 말하지 말고 생활 관리 관점으로 설명
-12. 개운 전략과 올해 행동 카드
+12. 개운 전략과 ${campaignYear ? campaignYear + "년" : "올해"} 행동 카드
 13. 최종 메시지
 
 작성 규칙:
@@ -1701,6 +1713,7 @@ SAJUWAR 해석 원칙:
     report = sanitizeCustomerFacingAttribution(report);
     const response = {
       result: report,
+      ...(campaignYear ? {campaign_year:campaignYear, product_id:paidProductId} : {}),
       pillars,
       daewoon,
       sewoon,

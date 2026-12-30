@@ -27,6 +27,7 @@ pet_master:{"id":"pet_master","name":"견생 마스터북 : 너와 나의 운명
   premium_ai_report: {
     id: "premium_ai_report",
     name: "연간 전선 전략서",
+    campaign_year: 2027,
     type: "report",
     amount: 9900,
     accessUrl: "/report-view.html?product=premium_ai_report",
@@ -264,6 +265,7 @@ function createOrderStore(baseDir) {
       product_id: product.id,
       product_name: product.name,
       product_type: product.type,
+      ...(product.campaign_year ? {campaign_year:product.campaign_year} : {}),
       ...(["report","pet_report"].includes(product.type) ? {access_period_months:3} : {}),
       amount,
       payment_method: ["toss","inicis"].includes(payload.payment_method) ? payload.payment_method : PAYMENT_METHOD.BANK_TRANSFER,

@@ -14,7 +14,7 @@
   } catch {}
   const descriptions = {
     premium_report: ['원국의 전장·강점·취약점 분석', '지장간에 숨은 무기와 활용 조건', '대운·세운의 흐름과 실행 전략'],
-    premium_ai_report: ['나의 원국과 핵심 무기', '연간 흐름과 월별 기회·주의 구간', '재물·직업·관계의 행동 전략'],
+    premium_ai_report: ['나의 원국과 핵심 무기', '2027년 연간 흐름과 월별 기회·주의 구간 (입춘 기준)', '재물·직업·관계의 행동 전략'],
     master_intelligence_report: ['원국 정밀 분석과 숨은 아이템', '10년 대운과 장기 전장 지도', '중요한 선택과 타이밍 전략'],
     compatibility_report: ['두 사람의 강점과 관계 흐름', '반복되는 충돌과 소통 지점', '함께 선택할 행동 가이드'],
     compatibility_connection: ['애정과 두 사람의 성향', '끌림·갈등과 대화 주제'],
@@ -48,7 +48,7 @@
   try{const p=JSON.parse(localStorage.getItem('sajuwar_report_profile')||'{}');for(const [id,key] of Object.entries({reportName:'name',reportBirth:'birth',reportTime:'time',reportCalendar:'calendarType',reportGender:'gender',reportCountry:'birthCountry',reportRegion:'birthRegion'})){if(p[key])$(id).value=p[key];}$('reportUnknown').checked=p.timeUnknown===true;}catch{}
   function render() {
     const p = selected(); if (!p) return; syncProfileFields(); syncCompatibilityProfile();
-    $('selectedProductName').textContent = p.name;
+    $('selectedProductName').textContent = p.campaign_year ? p.campaign_year + ' ' + p.name : p.name;
     $('amount').textContent = money(p.amount);
     $('deliveryPeriod').textContent = p.id === 'saju_lecture' ? '제공 일정 및 이용기간 확정 전으로 신규 구매를 받지 않습니다.' : '결제 승인(무통장입금은 입금 확인) 후 분석 대상 1건의 디지털 리포트 이용권을 제공합니다. 결제 승인일(무통장입금은 입금 확인일)부터 3개월 동안 구매한 리포트를 추가 결제 없이 다시 열람할 수 있습니다. 지원되는 상품은 PDF 저장이 가능합니다.';
     $('description').replaceChildren(...(descriptions[p.id] || []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
@@ -88,7 +88,7 @@
   function showDeposit() {
     if (order.compatibility_profile) sessionStorage.removeItem(compatibilityProfileStorageKey);
     $('checkout').hidden = true; $('depositPanel').hidden = false;
-    const rows = [['주문번호', order.id], ['상품명', order.product_name], ['입금금액', money(order.amount)], ['은행', bank.bankName], ['계좌번호', bank.accountNumber], ['예금주', bank.accountHolder]];
+    const rows = [['주문번호', order.id], ['상품명', order.campaign_year ? order.campaign_year + ' ' + order.product_name : order.product_name], ['입금금액', money(order.amount)], ['은행', bank.bankName], ['계좌번호', bank.accountNumber], ['예금주', bank.accountHolder]];
     $('bankDetails').replaceChildren(...rows.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     $('depositorName').value = order.depositor_name || user.name;
     window.scrollTo(0, 0);
