@@ -51,3 +51,18 @@ test('long prose is divided for readability without dropping sentences', () => {
   assert.ok(paragraphs.length>1); assert.equal(paragraphs.join(' '),sentences.join(' '));
   assert.equal(report.chapterKind('재물운과 돈의 아이템'), 'resources');
 });
+
+test('entry report adds five editorial artworks at matching chapters, retains every original paragraph and diagram',()=>{
+ const titles=['계절 속의 원국 전장','일간의 물상과 실제 생존 조건','오행전쟁의 주도권','일주와 육친','나의 무기와 숨은 아이템','재물과 직업','인연과 생활관리','현재 대운의 스위치와 올해의 작전','다음 해의 전쟁 명령','결론'];
+ const raw=titles.map((title,i)=>`${i+1}. ${title}\n원문 보존 테스트 ${i+1}번 문단\n`).join('\n');
+ const render=product_id=>{const root={innerHTML:'',classList:{add(){}},querySelectorAll(){return []}};report.render(root,{pillars,result:raw,product_id});return root.innerHTML};
+ const entry=render('premium_report'),other=render('premium_ai_report'),master=render('master_intelligence_report');
+ assert.equal((entry.match(/class="entry-chapter-art"/g)||[]).length,5);
+ assert.doesNotMatch(other,/entry-chapter-art/);assert.doesNotMatch(master,/entry-chapter-art/);
+ for(const [i,asset] of [[2,'sw-premium-map'],[4,'sw-worldview-money'],[5,'sw-worldview-master'],[7,'sw-worldview-timing'],[9,'sw-worldview-daily']]){
+  const chapter=entry.split('id="battle-chapter-'+i+'"')[1].split('</section>')[0];
+  assert.match(chapter,new RegExp('/assets/'+asset+'\\.webp'));assert.match(chapter,/<svg /);
+ }
+ for(let i=1;i<=10;i++)assert.ok(entry.includes('원문 보존 테스트 '+i+'번 문단'));
+ assert.equal(entry.replace(/<div class="entry-chapter-art">.*?<\/div>/g,''),other);
+});
