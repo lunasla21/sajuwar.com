@@ -426,6 +426,14 @@
 .shop-home .shop-all{background:#302b26;color:#edcc8b;border-color:#776147;font-weight:700}
 .shop-home .shop-card:focus-visible,.shop-home .shop-start:focus-visible,.shop-home .shop-all:focus-visible{outline:3px solid #edcc8b;outline-offset:3px}
 </style>
+<style id="report-library-menu-20261231">
+.menu-drawer{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.menu-list{flex-shrink:0}
+.menu-link.personal-menu{color:#f3d48f;border-bottom-color:#9d784c}
+.menu-link.personal-menu small{color:#d8b773}
+.menu-head,.menu-sub,.menu-home{flex-shrink:0}
+.menu-link:focus-visible{outline:2px solid #f3d48f;outline-offset:3px}
+</style>
 </head>
 <body>
   <main class="app">
@@ -438,6 +446,9 @@
         <div class="menu-head"><strong>전체 작전</strong><button class="menu-close" type="button" aria-label="전체 메뉴 닫기">×</button></div>
         <p class="menu-label">SAJU WAR CATEGORY</p>
         <nav class="menu-list" aria-label="분석 카테고리">
+          <a class="menu-link personal-menu" href="/mypage.html"><span>내 리포트 보관함</span><small>MY REPORTS</small></a>
+          <a class="menu-link" href="/mypage.html?category=basic"><span>1,900원 사주 리포트 열기</span><small>MY SAJU</small></a>
+          <a class="menu-link paid-analysis" href="#" data-product="weapon"><span>1,900원 새 사주 신청</span><small>NEW</small></a>
           <a href="/pro.html">사주전쟁 PRO · 전문가 연구소</a>
           <a class="menu-link" href="#ranking"><span>내 무기</span><small>WEAPON</small></a>
           <a class="menu-link" href="#timing"><span>타이밍 분석</span><small>TIMING</small></a>
@@ -448,7 +459,7 @@
           <a class="menu-link" href="#free"><span>무료 원국 정밀 분석</span><small>FREE</small></a>
           <a class="menu-link" href="/pet-saju.html"><span>반려동물 사주 · 우리 집 작은 수호자</span><small>PET GUARDIAN</small></a>
           <a class="menu-link" href="/birth-profiles.html"><span>내 사주 보관함</span><small>PROFILES</small></a>
-          <a class="menu-link" href="/reports.html"><span>작전 보관함</span><small>MY REPORTS</small></a>
+          <a class="menu-link" href="/reports.html"><span>전체 리포트 상품</span><small>CATALOG</small></a>
         </nav>
         <div class="menu-sub"><a href="/terms">이용약관</a><a href="/privacy">개인정보처리방침</a><a href="/refund">환불정책</a><a href="/support">고객지원</a></div>
         <a class="menu-home" href="/">사주전쟁관 홈</a>
@@ -528,7 +539,7 @@
   </main>
 
   <nav class="bottom" aria-label="하단 메뉴">
-    <a class="active" href="#"><b>⌂</b><span>홈</span></a><a href="/strategy-room.html"><b>◎</b><span>오늘의 작전</span></a><a href="#ranking"><b>⌕</b><span>탐색</span></a><a href="/reports.html"><b>▣</b><span>보관함</span></a>
+    <a class="active" href="#"><b>⌂</b><span>홈</span></a><a href="/strategy-room.html"><b>◎</b><span>오늘의 작전</span></a><a href="#ranking"><b>⌕</b><span>탐색</span></a><a href="/mypage.html"><b>▣</b><span>내 리포트</span></a>
   </nav>
   <section class="catalog" id="catalog" aria-label="전체 분석 상품" aria-hidden="true">
     <div class="catalog-shell">
@@ -644,7 +655,7 @@
     </div>
   </section>
   <div class="toast" id="toast" role="status">미리보기 화면입니다. 본 사이트는 변경되지 않았어요.</div>
-  <script src="/site-core.js"></script><script>fetch("/api/auth/me",{headers:{Authorization:"Bearer "+(localStorage.getItem("sajuwar_auth_token")||"")}}).then(r=>{if(r.ok){const a=document.querySelector(".login-link");a.textContent="내 작전실";a.href="/mypage.html"}}).catch(()=>{});</script>
+  <script src="/site-core.js"></script><script>fetch("/api/auth/me",{headers:{Authorization:"Bearer "+(localStorage.getItem("sajuwar_auth_token")||"")}}).then(r=>{if(r.ok){const a=document.querySelector(".login-link");a.textContent="마이페이지";a.href="/mypage.html"}}).catch(()=>{});</script>
   <script>
     const slides=[...document.querySelectorAll(".hero-slide")],dots=[...document.querySelectorAll(".dot")],tabs=[...document.querySelectorAll(".tab")];
     const mainMenu=document.getElementById("mainMenu"),menuButton=document.querySelector(".menu-open");

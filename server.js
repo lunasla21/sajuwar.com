@@ -1959,7 +1959,12 @@ app.get("/api/my/orders", (req, res) => {
   res.set("Cache-Control", "no-store");
   const user = requireLogin(req, res);
   if (!user) return;
-  res.json({ orders: orderStore.findUserOrders({ user_id: user.id }) });
+  const orders = orderStore.findUserOrders({ user_id: user.id }).map(order => ({
+    ...order,
+    access_active: order.status === orderStore.ORDER_STATUS.CONFIRMED &&
+      orderStore.hasPurchase({ user_id:user.id, product_id:order.product_id, order_id:order.id })
+  }));
+  res.json({ orders });
 });
 
 app.get("/api/purchases/check", (req, res) => {

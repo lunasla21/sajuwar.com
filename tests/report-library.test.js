@@ -1,0 +1,52 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const lib=require('../mypage-report-list');
+const now=Date.parse('2026-12-30T19:00:00Z');
+const basic=(id,extra={})=>({id,product_id:'premium_report',product_type:'report',product_name:'1,900원 사주 · 내 사주 전장 열기',amount:1900,payment_method:'bank_transfer',status:'입금대기',ordered_at:'2026-12-30T18:00:00Z',report_profile:{name:'테스트',birth:'1990-01-01',calendarType:'solar',time:'12:00'},...extra});
+test('product groups, approved vs pending actions, exact order id, counts and category filters',()=>{
+ const list=[basic('PENDING'),basic('PAID',{status:'확인완료',access_active:true,access_expires_at:'2027-03-30T19:00:00Z'}),basic('EXPIRED',{status:'확인완료',access_active:false,access_expires_at:'2026-12-01T00:00:00Z'}),basic('CHECK',{status:'확인완료',access_active:false}),basic('CANCELED',{status:'취소'}),basic('PET',{product_id:'pet_basic',product_type:'pet_report',product_name:'댕댕이 운명 분석'}),basic('ANNUAL',{product_id:'premium_ai_report',product_name:'연간 전략서'}),basic('MASTER',{product_id:'master_intelligence_report',product_name:'마스터북'}),basic('COUPLE',{product_id:'compatibility_master',product_name:'마스터 궁합북'})];
+ const counts=lib.counts(list,now);
+ assert.equal(counts.category.basic,5);assert.equal(counts.category.pet,1);assert.equal(counts.status.ready,1);assert.equal(counts.status.pending,5);assert.equal(counts.status.expired,1);
+ const pending=lib.card(list[0],'',now);assert.match(pending,/입금대기/);assert.match(pending,/1,900원 사주 리포트 열기 · 승인 후 이용/);assert.match(pending,/payment.html\?product=premium_report&amp;order_id=PENDING/);assert.doesNotMatch(pending,/report-view.html/);
+ const paid=lib.card(list[1],'',now);assert.match(paid,/열람 가능/);assert.match(paid,/report-view.html\?product=premium_report&amp;order_id=PAID/);assert.match(paid,/1,900원 사주 리포트 열기/);
+ for(const item of list.slice(2,5))assert.doesNotMatch(lib.card(item,'',now),/class="button report-open"/);
+ const group=lib.groups(list,'basic','all','',now);assert.equal((group.match(/order-card/g)||[]).length,5);assert.ok(group.indexOf('PAID')<group.indexOf('PENDING'));assert.doesNotMatch(group,/댕댕이/);
+ assert.equal((lib.groups(list,'all','ready','',now).match(/order-card/g)||[]).length,1);assert.equal((lib.groups(list,'pet','all','',now).match(/order-card/g)||[]).length,1);
+ assert.match(lib.card(basic('X',{product_name:'<script>alert(1)</script>'})),/&lt;script&gt;/);assert.doesNotMatch(lib.card(basic('X',{product_name:'<script>alert(1)</script>'})),/<script>/);
+});
+test('actual account order endpoint returns access only for verified exact paid order',async t=>{
+ const dataDir=fs.mkdtempSync(path.join(os.tmpdir(),'sajuwar-library-'));
+ Object.assign(process.env,{SAJUWAR_DATA_DIR:dataDir,OPENAI_API_KEY:'fixture-only-no-call',SAJUWAR_ORDER_WEBHOOK_URL:'',SAJUWAR_ADMIN_KEY:'fixture-admin'});
+ const {app}=require('../server'),{createUserStore}=require('../user_store'),{createOrderStore}=require('../order_store');
+ const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));t.after(async()=>{await new Promise(r=>{server.close(r);server.closeAllConnections()});fs.rmSync(dataDir,{recursive:true,force:true})});
+ const origin='http://127.0.0.1:'+server.address().port,users=createUserStore(dataDir),store=createOrderStore(dataDir);
+ const a=users.signup({name:'A',email:'a@example.test',phone:'01000000000',password:'fixture-password'}),b=users.signup({name:'B',email:'b@example.test',phone:'01000000001',password:'fixture-password'});
+ const create=(u,birth)=>store.createBankTransferOrder({user_id:u.user.id,name:u.user.name,email:u.user.email,phone:u.user.phone,product_id:'premium_report',report_profile:{name:'QA',birth,time:'12:00',gender:'female',calendarType:'solar'}});
+ const pending=create(a,'1990-01-01'),confirmed=create(a,'1990-01-02'),other=create(b,'1990-01-03');store.activatePurchase(confirmed);store.activatePurchase(other);
+ const url=origin+'/api/my/orders';let r=await fetch(url);assert.equal(r.status,401);
+ r=await fetch(url,{headers:{Authorization:'Bearer '+a.token}});assert.equal(r.headers.get('cache-control'),'no-store');const {orders}=await r.json();assert.equal(orders.length,2);assert.equal(orders.find(o=>o.id===pending.id).access_active,false);assert.equal(orders.find(o=>o.id===confirmed.id).access_active,true);assert.ok(!orders.some(o=>o.id===other.id));
+ store.revokePurchase(confirmed.id);const after=(await (await fetch(url,{headers:{Authorization:'Bearer '+a.token}})).json()).orders;assert.equal(after.find(o=>o.id===confirmed.id).access_active,false);
+});
+test('homepage and category links enter the authenticated report library instead of product catalog',()=>{
+ const home=fs.readFileSync(path.join(__dirname,'../war-preview.html'),'utf8'),my=fs.readFileSync(path.join(__dirname,'../mypage.html'),'utf8');
+ assert.match(home,/href="\/mypage.html\?category=basic"><span>1,900원 사주 리포트 열기/);
+ assert.match(home,/href="\/mypage.html"><span>내 리포트 보관함/);
+ assert.match(home,/href="\/mypage.html"><b>▣<\/b><span>내 리포트/);
+ assert.match(home,/data-product="weapon"><span>1,900원 새 사주 신청/);
+ assert.match(home,/a.textContent="마이페이지";a.href="\/mypage.html"/);
+ assert.match(my,/\/login.html\?return=/);assert.match(my,/data-category/);
+});
+test('mypage controller applies direct basic category, renders other categories and filters ready orders',async()=>{
+ const vm=require('node:vm'),html=fs.readFileSync(path.join(__dirname,'../mypage.html'),'utf8');
+ const js=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1],nodes=new Map();
+ const el=id=>{if(!nodes.has(id))nodes.set(id,{handlers:{},innerHTML:'',textContent:'',value:'',hidden:false,addEventListener(k,fn){this.handlers[k]=fn},querySelector(){return {focus(){}}}});return nodes.get(id)};
+ const data=[basic('PENDING'),basic('CONFIRMED',{status:'확인완료',access_active:true}),basic('DOG',{product_id:'pet_basic',product_type:'pet_report',product_name:'반려견'})];
+ const location={href:'https://www.sajuwar.com/mypage.html?category=basic',pathname:'/mypage.html',search:'?category=basic',reload(){}};
+ const context={window:{SajuReportLibrary:lib,addEventListener(){}},document:{getElementById:el,hidden:false,addEventListener(){}},location,history:{replaceState(_,__,p){location.href='https://www.sajuwar.com'+p}},URL,URLSearchParams,encodeURIComponent,localStorage:{getItem:k=>k==='sajuwar_auth_token'?'fixture-token':null,removeItem(){}},setTimeout:()=>1,clearTimeout(){},fetch:async(url,opts)=>{assert.equal(opts.headers.Authorization,'Bearer fixture-token');return new Response(JSON.stringify(url==='/api/auth/me'?{user:{name:'QA',email:'qa@example.test'}}:{orders:data}));}};
+ vm.runInNewContext(js,context);await new Promise(setImmediate);await new Promise(setImmediate);
+ assert.match(el('categoryFilters').innerHTML,/data-category="basic" aria-pressed="true"/);
+ assert.match(el('reportGroups').innerHTML,/order_id=CONFIRMED/);assert.doesNotMatch(el('reportGroups').innerHTML,/반려견/);
+ el('summaryCounts').handlers.click({target:{closest:()=>({dataset:{status:'ready'}})}});
+ assert.doesNotMatch(el('reportGroups').innerHTML,/PENDING/);assert.match(el('reportGroups').innerHTML,/CONFIRMED/);
+ el('categoryFilters').handlers.click({target:{closest:()=>({dataset:{category:'pet'}})}});
+ assert.match(el('reportGroups').innerHTML,/반려견/);assert.doesNotMatch(el('reportGroups').innerHTML,/CONFIRMED/);
+});

@@ -1,174 +1,148 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>구매내역 | 쭈쌤의 사주 전쟁</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      color: #2b1b12;
-      background: #fff;
-      font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-      line-height: 1.6;
-    }
-    main { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 42px 0; }
-    .panel {
-      padding: 24px;
-      border: 1px solid #e6e5e2;
-      background: #fff;
-      box-shadow: 0 8px 32px rgba(30,28,25,.06);
-    }
-    h1, h2 { margin-top: 0; }
-    .lookup { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; align-items: center; }
-    input {
-      min-height: 46px;
-      border: 1px solid #dedcd8;
-      padding: 0 12px;
-      font: inherit;
-      background: #fff;
-    }
-    button, a.button {
-      min-height: 46px;
-      display: inline-grid;
-      place-items: center;
-      border: 0;
-      padding: 0 16px;
-      color: #2b1b12;
-      background: linear-gradient(135deg, #ffe6a3, #d99b2e);
-      font: inherit;
-      font-weight: 900;
-      text-decoration: none;
-      cursor: pointer;
-    }
-    .secondary { border: 1px solid rgba(137,91,31,.28); color: #6d4310; background: #fff; }
-    table { width: 100%; border-collapse: collapse; background: #fff; }
-    th, td { padding: 12px; border-bottom: 1px solid #e9e8e5; text-align: left; }
-    th { color: #594b35; background: #f6f5f3; }
-    .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; font-weight: 900; font-size: 13px; }
-    .waiting { color: #7a5200; background: #fff0ad; }
-    .confirmed { color: #12613f; background: #c9f3df; }
-    .empty { padding: 22px; color: #625e58; }
-    @media (max-width: 720px) {
-      .lookup { grid-template-columns: 1fr; }
-      table, thead, tbody, tr, th, td { display: block; }
-      thead { display: none; }
-      td { border-bottom: 0; }
-      tr { border: 1px solid #e9e8e5; border-radius: 10px; background: #fff; padding: 10px 0; margin-bottom: 12px; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마이페이지 · 내 리포트 보관함 | 사주전쟁관</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#2b1b12;--muted:#756c60;--line:#e8e5e0;--gold:#d99b2e;--paper:#fff}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+main{width:min(100%,940px);margin:auto;padding:24px 18px 54px}
+a{color:inherit;text-decoration:none}button,select{font:inherit;cursor:pointer}
+button,a,select,summary{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #a46f15;outline-offset:3px}
+.page-top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:15px;border-bottom:1px solid var(--line)}
+.home-link{font-weight:800}.eyebrow{font-size:10px;font-weight:800;letter-spacing:.14em;color:#8b611f;margin:0}
+h1{font-size:clamp(28px,7vw,38px);letter-spacing:-.06em;line-height:1.2;margin:15px 0 6px}
+.subtitle,.muted{color:var(--muted)}
+.subtitle{font-size:13px;margin:0 0 10px}.account{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:18px 0}
+#userLabel{min-width:0;overflow-wrap:anywhere;font-size:12px;color:#62584c}
+.account-actions{display:flex;gap:6px}
+.button,.small-button{display:inline-flex;justify-content:center;align-items:center;text-align:center;gap:4px;min-height:44px;padding:10px 14px;border:1px solid transparent;border-radius:9px;background:linear-gradient(135deg,#ffe6a3,#d99b2e);color:var(--ink);font-size:14px;font-weight:800;line-height:1.4}
+.small-button{min-height:36px;padding:6px 11px;font-size:12px}
+.secondary{background:#fff;color:#674821;border-color:#ded7c9}
+.shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 24px}
+.shortcuts .button{min-width:0;font-size:12px;overflow-wrap:anywhere}
+.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 24px}
+.summary button{border:1px solid var(--line);border-radius:13px;background:#faf9f7;padding:14px 7px;color:var(--ink);text-align:center;min-height:83px}
+.summary button[aria-pressed=true]{border-color:#bb893b;background:#fff6e5}
+.summary b{display:block;font-size:25px;line-height:1.16;letter-spacing:-.05em}
+.summary small{display:block;color:#685e50;font-size:11px;margin-top:5px}
+.filters{margin-bottom:22px}
+.filter-title{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 10px}
+.filter-title h2{font-size:16px;margin:0;letter-spacing:-.03em}
+.category-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.category-grid button{background:#fff;border:1px solid var(--line);border-radius:9px;min-height:45px;padding:7px 5px;font-size:11px;color:#4c4035;white-space:normal}
+.category-grid button b{font-size:12px;color:#7c5d2a;margin-left:3px}
+.category-grid button[aria-pressed=true]{font-weight:800;border-color:#c49a53;background:#ffefd1;color:#2b1b12}
+.status-row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:13px}
+#resultCount{font-size:12px;color:var(--muted)}
+.status-row select{min-height:39px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font-size:12px;max-width:50%}
+.report-group{margin:0 0 24px}.report-group h2{font-size:17px;letter-spacing:-.035em;margin:0 0 10px}
+.report-group h2 span{font-size:12px;color:#92836d;font-weight:500;margin-left:5px}
+.order-grid{display:grid;gap:10px;grid-template-columns:1fr}
+.order-card{min-width:0;border:1px solid var(--line);border-radius:13px;background:#fff;padding:14px;box-shadow:0 3px 12px #1d181006}
+.order-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.order-date{font-size:11px;color:var(--muted);margin:0}
+.badge{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:800;line-height:1.4;white-space:nowrap}
+.badge.ready{background:#d9f2e6;color:#12613f}
+.badge.pending{background:#fff1bd;color:#755000}
+.badge.canceled,.badge.expired,.badge.review{background:#f1efeb;color:#635b50}
+.order-card h3{font-size:16px;line-height:1.45;letter-spacing:-.025em;margin:0 0 5px;overflow-wrap:anywhere}
+.profile{color:#6c6257;font-size:12px;margin:0;overflow-wrap:anywhere}
+.order-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px 12px;margin:12px 0}
+.order-meta strong{font-size:15px;color:#83561a}
+.order-meta span{font-size:11px;color:#756c60;overflow-wrap:anywhere}
+.order-actions{display:grid;gap:7px;margin:12px 0 10px}
+.order-actions .button{width:100%}
+.report-locked{background:#f4f3f0;color:#726c63;cursor:default;border:1px solid #e7e4de;font-size:12px}
+.order-actions .secondary{font-size:12px}
+details{border-top:1px solid #efede9;padding-top:8px;color:#716457;font-size:11px}
+summary{cursor:pointer;font-weight:700;min-height:24px}
+dl{margin:5px 0 0;display:grid;grid-template-columns:58px minmax(0,1fr);gap:3px;line-height:1.5}
+dt,dd{margin:0;overflow-wrap:anywhere}dd{color:#30251c}
+.empty{padding:24px 14px;text-align:center;color:var(--muted);background:#faf9f7;border:1px dashed #ded7c9;border-radius:12px;font-size:13px}
+.empty[hidden]{display:none}.empty a{margin-top:12px}
+#loadingStatus{font-size:12px;color:#755000;margin:0 0 12px;min-height:0}
+footer{border-top:1px solid var(--line);padding-top:20px;display:flex;gap:15px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+@media(min-width:700px){main{padding:32px 24px 60px}.category-grid{grid-template-columns:repeat(7,minmax(0,1fr))}.category-grid button{font-size:12px}.order-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shortcuts{grid-template-columns:repeat(2,minmax(0,250px))}.order-card{padding:20px}.summary button{padding:20px}.order-card h3{font-size:18px}}
+</style>
 </head>
 <body>
-  <main>
-    <section class="panel">
-      <p>마이페이지</p>
-      <h1>구매내역</h1>
-      <p><a class="button" href="/birth-profiles.html">내 사주 보관함 · 가족 사주 추가 →</a></p>
-      <div class="lookup">
-        <strong id="userLabel">로그인 확인 중</strong>
-        <button type="button" onclick="loadOrders()">새로고침</button>
-        <button type="button" class="secondary" onclick="logout()">로그아웃</button>
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th>상품명</th>
-            <th>주문번호</th>
-            <th>결제방식</th>
-            <th>상태</th>
-            <th>이용</th>
-          </tr>
-        </thead>
-        <tbody id="ordersBody"></tbody>
-      </table>
-      <div class="empty" id="empty">구매내역을 불러오고 있습니다.</div>
-      <div style="margin-top:18px">
-        <a class="button secondary" href="/payment.html">상품 신청하기</a>
-        <a class="button secondary" href="/">메인으로</a>
-      </div>
-    </section>
-  </main>
-
-  <script>
-    const authToken = localStorage.getItem("sajuwar_auth_token") || "";
-
-    function escapeHtml(value) {
-      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
-        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
-      }[char]));
-    }
-    function statusClass(status) { return status === "확인완료" ? "confirmed" : "waiting"; }
-    function paymentMethodLabel(method) { return method === "bank_transfer" ? "무통장입금" : method === "toss" ? "카드·간편결제" : method === "inicis" ? "KG이니시스 카드" : method; }
-    function accessUrl(order) {
-      if(order.product_type==='pet_report')return '/pet-saju.html?order_id='+encodeURIComponent(order.id);
-      if (order.product_id === "compatibility_report") return "/index.html#compatibility-paid";
-      if (order.compatibility_profile) return `/compatibility.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}`;
-      if (order.product_type === "lecture") return `/lecture.html?token=${encodeURIComponent(authToken)}`;
-      return `/report-view.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}`;
-    }
-    function accessLabel(order) { return order.product_type === "lecture" ? "강의보기" : order.product_id === "master_intelligence_report" ? "9,900원 마스터북 열기" : order.product_id === "premium_report" ? "사주 전장 리포트 열기" : "리포트 보기"; }
-    async function loadOrders() {
-      if (!authToken) {
-        location.href = "/login.html";
-        return;
-      }
-      const response = await fetch("/api/my/orders", {
-        headers: { Authorization: `Bearer ${authToken}` }, cache: "no-store"
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        localStorage.removeItem("sajuwar_auth_token");
-        location.href = "/login.html";
-        return;
-      }
-      renderOrders(data.orders || []);
-    }
-    async function loadMe() {
-      if (!authToken) {
-        location.href = "/login.html";
-        return;
-      }
-      const response = await fetch("/api/auth/me", {
-        headers: { Authorization: `Bearer ${authToken}` }
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        localStorage.removeItem("sajuwar_auth_token");
-        location.href = "/login.html";
-        return;
-      }
-      document.getElementById("userLabel").textContent = `${data.user.name} (${data.user.email})`;
-    }
-    async function logout() {
-      await fetch("/api/auth/logout", { method: "POST", headers: { Authorization: `Bearer ${authToken}` } });
-      localStorage.removeItem("sajuwar_auth_token");
-      localStorage.removeItem("sajuwar_user");
-      location.href = "/login.html";
-    }
-    function reportDeadline(order) {
-      const expiry=Date.parse(order.access_expires_at || "");
-      return Number.isFinite(expiry) ? {expired:expiry<=Date.now(),label:new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(expiry)} : null;
-    }
-    function renderOrders(orders) {
-      document.getElementById("empty").style.display = orders.length ? "none" : "block";
-      document.getElementById("ordersBody").innerHTML = orders.map((order) => `
-        <tr>
-          <td>${escapeHtml(order.product_name)}${order.report_profile ? `<br><small>${escapeHtml(order.report_profile.name)} · ${escapeHtml(order.report_profile.birth)} · ${escapeHtml(order.report_profile.calendarType === "lunar" ? "음력" : "양력")} · ${escapeHtml(order.report_profile.timeUnknown ? "시간 미상" : order.report_profile.time)}</small>` : ""}${order.compatibility_profile ? `<br><small>${order.compatibility_profile.people.map(person => escapeHtml(person.name)).join(" × ")} · ${escapeHtml(order.compatibility_profile.relationshipType)}</small>` : ""}</td>
-          <td>${escapeHtml(order.id)}</td>
-          <td>${paymentMethodLabel(order.payment_method)}</td>
-          <td><span class="badge ${statusClass(order.status)}">${escapeHtml(order.status)}</span>${reportDeadline(order) ? `<br><small>열람 기한: ${escapeHtml(reportDeadline(order).label)}</small>` : ""}</td>
-          <td>
-            ${order.status === "확인완료"
-              ? (reportDeadline(order)?.expired ? `<span>열람 기간 만료</span>` : `<a class="button" href="${accessUrl(order)}">${accessLabel(order)}</a>`)
-              : order.payment_method === "bank_transfer" && order.status === "입금대기"
-              ? `<a class="button" href="/payment.html?product=${encodeURIComponent(order.product_id)}&order_id=${encodeURIComponent(order.id)}">입금 상태 확인</a>`
-              : `<span>${order.status === "취소" ? "취소된 주문" : "관리자 확인 후 이용 가능합니다."}</span>`}
-          </td>
-        </tr>
-      `).join("");
-    }
-    loadMe().then(loadOrders);
-  </script>
+<main>
+<header class="page-top"><a class="home-link" href="/">‹ 사주전쟁관</a><span class="eyebrow">MY PAGE</span></header>
+<h1>내 리포트 보관함</h1>
+<p class="subtitle">신청한 리포트와 이용 상태를 한눈에 확인하세요.</p>
+<div class="account"><strong id="userLabel">로그인 확인 중</strong><div class="account-actions"><button class="small-button secondary" id="refreshButton" type="button">새로고침</button><button class="small-button secondary" id="logoutButton" type="button">로그아웃</button></div></div>
+<div class="shortcuts"><a class="button" id="newReport" href="/payment.html?product=premium_report">새 리포트 신청하기 →</a><a class="button secondary" href="/birth-profiles.html">내 사주 · 가족 사주</a></div>
+<div class="summary" id="summaryCounts" role="group" aria-label="리포트 이용 상태"></div>
+<section class="filters" aria-label="리포트 분류">
+<div class="filter-title"><h2>상품별 리포트</h2></div><div class="category-grid" id="categoryFilters" role="group" aria-label="상품 카테고리"></div>
+<div class="status-row"><span id="resultCount" role="status" aria-live="polite">불러오는 중</span><label><select id="statusFilter" aria-label="이용 상태 선택"></select></label></div>
+</section>
+<p id="loadingStatus" role="status" aria-live="polite"></p>
+<div id="reportGroups"></div>
+<div class="empty" id="empty">리포트를 불러오는 중입니다.</div>
+<footer><a href="/reports.html">전체 상품 보기</a><a href="/support">고객지원</a><a href="/">메인으로</a></footer>
+</main>
+<script src="/mypage-report-list.js?v=20261231"></script>
+<script>
+(function(){
+const lib=window.SajuReportLibrary,authToken=localStorage.getItem('sajuwar_auth_token')||'', el=id=>document.getElementById(id);
+let orders=[], loaded=false, inFlight=false, timer=null, category=lib.validCategory(new URLSearchParams(location.search).get('category')),status='all';
+const auth={Authorization:'Bearer '+authToken};
+function login(){location.href='/login.html?return='+encodeURIComponent(location.pathname+location.search)}
+function expired(){localStorage.removeItem('sajuwar_auth_token');localStorage.removeItem('sajuwar_user');login()}
+if(!authToken){login();return}
+function render(){
+ const {status:sc,category:cc}=lib.counts(orders);
+ el('summaryCounts').innerHTML=[['all','전체 신청'],['ready','열람 가능'],['pending','승인 대기']].map(([id,label])=>'<button type="button" data-status="'+id+'" aria-pressed="'+(status===id)+'"><b>'+sc[id]+'</b><small>'+label+'</small></button>').join('');
+ el('categoryFilters').innerHTML=[{id:'all',label:'전체'},...lib.categories].map(c=>'<button type="button" data-category="'+c.id+'" aria-pressed="'+(category===c.id)+'">'+c.label+' <b>'+cc[c.id]+'</b></button>').join('');
+ el('statusFilter').value=status;
+ const list=orders.filter(o=>(category==='all'||lib.categoryFor(o)===category)&&(status==='all'||lib.stateFor(o).id===status));
+ el('resultCount').textContent=loaded?list.length+'건의 리포트':'불러오는 중';
+ el('reportGroups').innerHTML=lib.groups(orders,category,status,authToken);
+ const empty=el('empty');empty.hidden=list.length>0;
+ empty.innerHTML=!loaded?'리포트를 불러오는 중입니다.':orders.length?'선택한 카테고리와 상태에 해당하는 리포트가 없습니다.':'아직 신청한 리포트가 없어요.<br><a class="button" href="/payment.html?product=premium_report">1,900원 사주 시작하기 →</a>';
+ el('newReport').href=category==='basic'?'/payment.html?product=premium_report':'/reports.html';
+ el('newReport').textContent=category==='basic'?'1,900원 새 사주 신청 →':'새 리포트 신청하기 →';
+}
+function schedule(){clearTimeout(timer);if(!document.hidden&&orders.some(o=>lib.stateFor(o).id==='pending'))timer=setTimeout(loadOrders,15000)}
+async function loadOrders(){
+ if(inFlight)return;
+ if(localStorage.getItem('sajuwar_auth_token')!==authToken){location.reload();return}
+ inFlight=true;el('refreshButton').disabled=true;
+ try{
+  const response=await fetch('/api/my/orders',{headers:auth,cache:'no-store'});
+  if(response.status===401){expired();return}
+  if(!response.ok)throw Error('리포트 상태를 불러오지 못했습니다.');
+  const data=await response.json(),next=Array.isArray(data.orders)?data.orders:[];
+  const changed=!loaded||JSON.stringify(next)!==JSON.stringify(orders);orders=next;loaded=true;
+  if(changed)render();el('loadingStatus').textContent='';
+ }catch(e){el('loadingStatus').textContent='리포트 상태를 확인하지 못했어요. 새로고침해 주세요.'}
+ finally{inFlight=false;el('refreshButton').disabled=false;schedule()}
+}
+async function loadMe(){
+ if(localStorage.getItem('sajuwar_auth_token')!==authToken){location.reload();return}
+ try{
+  const response=await fetch('/api/auth/me',{headers:auth,cache:'no-store'});
+  if(response.status===401){expired();return}
+  if(!response.ok)throw Error('login');
+  const {user}=await response.json();el('userLabel').textContent=user.name+' · '+user.email;
+  await loadOrders();
+ }catch(e){el('userLabel').textContent='로그인 상태를 확인하지 못했어요.';el('loadingStatus').textContent='새로고침 후 다시 확인해 주세요.'}
+}
+el('statusFilter').innerHTML=lib.statuses.map(s=>'<option value="'+s.id+'">'+s.label+'</option>').join('');
+el('summaryCounts').addEventListener('click',e=>{const b=e.target.closest('[data-status]');if(b){status=lib.validStatus(b.dataset.status);render();el('summaryCounts').querySelector('[data-status="'+status+'"]')?.focus()}});
+el('categoryFilters').addEventListener('click',e=>{const b=e.target.closest('[data-category]');if(b){category=lib.validCategory(b.dataset.category);status='all';const url=new URL(location.href);if(category==='all')url.searchParams.delete('category');else url.searchParams.set('category',category);history.replaceState(null,'',url.pathname+url.search);render();el('categoryFilters').querySelector('[data-category="'+category+'"]')?.focus()}});
+el('statusFilter').addEventListener('change',e=>{status=lib.validStatus(e.target.value);render()});
+el('refreshButton').addEventListener('click',()=>loadMe());
+el('logoutButton').addEventListener('click',async()=>{try{await fetch('/api/auth/logout',{method:'POST',headers:auth})}finally{localStorage.removeItem('sajuwar_auth_token');localStorage.removeItem('sajuwar_user');location.href='/login.html'}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(timer);else void loadOrders()});
+window.addEventListener('focus',()=>void loadOrders());window.addEventListener('pageshow',e=>{if(e.persisted)void loadOrders()});
+render();void loadMe();
+})();
+</script>
 </body>
 </html>
