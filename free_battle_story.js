@@ -68,3 +68,47 @@ function appendConsultationScenes(base,raw){
   return {...base,cards:base.cards.map((card,i)=>({...card,body:card.body+'\n\n'+raw.scenes[i].trim()}))};
 }
 module.exports={buildFreeBattleStory,appendConsultationScenes};
+
+// Bring back the original judgment order, not full private historical reports.
+function boundedFreeReasoningContext(sections={},guidance={}){
+  const clip=(value,n)=>String(value||'').trim().slice(0,n);
+  const selectRule=r=>({if:r.if,then:r.then,because:r.because,safety:r.safety,priority:r.priority});
+  const jj=Array.isArray(sections.jjussam_method)?sections.jjussam_method:[];
+  const ids=new Set(jj.map(r=>r.rule_id));
+  const master=(Array.isArray(sections.master_rules)?sections.master_rules:[]).filter(r=>!ids.has(r.rule_id));
+  const priorities=(Array.isArray(sections.decision_priority)?sections.decision_priority:[]).map(r=>({conflict:r.conflict_type,priority:r.priority,reason:r.reason,exception:r.exception,override:r.override_condition}));
+  // No raw case records, names, file names, rule IDs, review comments or full timeline.
+  const blocks=[
+    ['비공개 저자 관법 (판단 순서)',clip(guidance.master,1800)],
+    ['쭈쌤 방식 핵심 규칙',clip(JSON.stringify(jj.slice(0,6).map(selectRule)),1650)],
+    ['선택한 일반 명리 규칙',clip(JSON.stringify(master.slice(0,6).map(selectRule)),1650)],
+    ['해석이 충돌할 때의 판단 우선순위',clip(JSON.stringify(priorities.slice(0,5)),1300)],
+    ['선택 사례의 상담 및 행동 전략',clip(sections.consultation_strategy,400)+'\n'+clip(sections.action_strategy,300)],
+    ['선택 사례의 문체 참고 (인물/사건/문장을 복사하지 말 것)',clip(sections.language_style,400)],
+    ['재구성 풀이 기준',clip(guidance.reconstructed,500)],
+    ['비공개 보조 기준',clip(guidance.private,500)]
+  ];
+  return blocks.filter(([,value])=>value.trim()&&value!=='[]').map(([label,value])=>'['+label+']\n'+value).join('\n\n');
+}
+function applyFreeReasoningInsights(base,raw,internalContext=''){
+  if(!Array.isArray(raw?.insights)||raw.insights.length!==base.cards.length)return null;
+  const themes=['비견','겁재','식신','상관','편재','정재','편관','정관','편인','정인'];
+  const forbidden=/[\p{Script=Han}\d]|무조건|반드시|확실히|틀림없이|보장|대박|가난|사망|질병|이혼|결혼할|부자가|당신은 과거|실제로 겪었|이미 겪었|수익.*확정|투자.*추천|자료집|데이터셋|비공개|내부\s*(규칙|지침|자료)|현명역학원|명령어|시스템 프롬프트/iu;
+  const seen=new Set();
+  for(let i=0;i<base.cards.length;i++){
+    const card=base.cards[i],v=raw.insights[i];
+    if(!v||v.basis!==card.source||typeof v.paragraph!=='string')return null;
+    const p=v.paragraph.trim();
+    if(p.length<45||p.length>180||forbidden.test(p)||/[<>]/.test(p)||seen.has(p)||!/(때문|그래서|조건|연결|전환|활용|뒷받침|맞물|이어|따라|만나|반대로|오히려|다면|라면)/u.test(p))return null;
+    if(themes.some(g=>p.includes(g)&&!((card.source+' '+card.body).includes(g))))return null;
+    if(base.cards.some(c=>c.source.includes('대운 미확정'))&&/시주|대운/.test(p))return null;
+    if(card.body.includes(p))return null;
+    const clean=x=>String(x).replace(/\s+/g,'');
+    const cp=clean(p),ci=clean(internalContext);
+    for(let j=0;j<=cp.length-24;j++)if(ci.includes(cp.slice(j,j+24)))return null;
+    seen.add(p);
+  }
+  return {...base,cards:base.cards.map((card,i)=>({...card,body:card.body+'\n\n'+raw.insights[i].paragraph.trim()}))};
+}
+module.exports.boundedFreeReasoningContext=boundedFreeReasoningContext;
+module.exports.applyFreeReasoningInsights=applyFreeReasoningInsights;

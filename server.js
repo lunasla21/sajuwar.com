@@ -1056,7 +1056,7 @@ async function handleAnalyze(req, res) {
       const preview = require("./preview_report").buildFreePreview({ name, pillars, timeUnknown, calendarType: safeCalendar, sewoon: sewoon.list });
       // A short tasting report: one verified item, one timing window; paid
       // timelines and full personal/relationship analysis stay behind purchase.
-      const { buildFreeBattleStory, appendConsultationScenes } = require("./free_battle_story");
+      const { buildFreeBattleStory, boundedFreeReasoningContext, applyFreeReasoningInsights } = require("./free_battle_story");
       const now = new Date();
       const solarYear = masterSewoonYear(now);
       const korea = getKoreaDateParts(now);
@@ -1071,25 +1071,40 @@ async function handleAnalyze(req, res) {
           preview.preview.generation = generation;
         };
         setStory(story,"grounded-story-v4");
-        // The zero-cost deterministic chart is already complete. AI may add
-        // just a concise illustrative scene; calculated text is never replaced.
+        // Keep the approved three-card view, but restore the original SAJUWAR
+        // AI Brain judgment order for a short, evidence-linked interpretation.
+        // No extra calls, no raw internal materials in the public response.
         if (client && req.body?.quickPreview !== true) {
           try {
+            const boundedBrain = buildAiBrainContext(__dirname,{goldenDatasetPath,reviewDatasetPath,masterRulesPath,decisionPriorityPath},{
+              name:"무료 분석 대상",genderLabel,calendarLabel,pillars,
+              hiddenSummary:story.cards.map(c=>c.source).join(" · "),
+              daewoon:{startInfo:cycle?cycle.ganji:"대운 미확정",list:cycle?[cycle]:[]},
+              sewoon:{startInfo:annual.ganji,list:[annual]}
+            });
+            const context = boundedFreeReasoningContext(boundedBrain.sections,{
+              master:process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE,
+              reconstructed:getReconstructedReadingGuidance(),
+              private:getPrivateRulesGuidance()
+            });
             const completion = await client.chat.completions.create({
               model:"gpt-4.1-mini",
-              response_format:{type:"json_object"},max_tokens:550,temperature:0.35,
+              response_format:{type:"json_object"},max_tokens:800,temperature:0.38,
               messages:[
                 {role:"system",content:[
                   "당신은 사주전쟁관의 명리 상담가입니다. 원국은 전장, 지장간은 숨은 아이템, 대운은 스위치, 세운은 쓰는 기회이며 선택과 행동은 본인의 몫입니다.",
-                  "받은 3개 카드의 명식 근거와 본문은 이미 계산된 고정 내용입니다. 각 카드에 잘 맞는 현실의 상황 예시를 1문장씩만 작성하세요. 첫 번째: 어떤 일의 방식/환경인지, 두 번째: 아이템을 실제로 사용할 일의 장면, 세 번째: 운의 조건을 활용할 수 있는 검증 가능한 작은 행동. 서로 반복하지 마십시오.",
-                  "고객의 실제 과거, 현재 직업, 결혼, 재산 및 사건을 아는 척 금지. 의료·금융·법률·고위험 조언 및 구체적 수익 예언 금지. 숫자, 한자, 새로운 명리 계산이나 연도, 운명 단정, 과장 금지. 가능한 장면으로 써 주세요. 무료 맛보기이므로 다른 아이템을 열거하지 않고 일반론도 쓰지 않습니다.",
-                  "출력 JSON: {scenes:[string,string,string]}. 각 문장 20~100자. 이미 있는 문장을 재진술하지 말고 매 카드마다 현실적으로 다른 예를 주세요."
-                ].join("\n")},
+                  "기존 쭈쌤의 명리 판단자료를 해석의 순서에 적용합니다. 월령과 계절 속 일간의 조건을 우선, 통근·투간·생극과 제약을 연결한 뒤 지장간 아이템을 해석하고, 대운과 세운의 일치/불일치를 실제 활용 조건으로 설명하십시오.",
+                  "입력된 3개 카드의 본문과 근거는 서버 계산이 고정한 사실입니다. 그 카드를 대체하지 않고 각각 한 개의 깊이 있는 통변 문단을 덧붙입니다: 1. 원국의 판세가 실제 쓰임을 만드는 이유, 2. 딱 한 가지 아이템이 현실에 연결되는 조건과 주의할 점, 3. 주어진 운의 타이밍이 어떤 선택을 도울 수 있는지에 대한 구체적인 현실 예시. 왜 그런 결론이 나오는지 두 문장이 논리적으로 연결돼야 합니다.",
+                  "무료 맛보기 범위를 유지하세요. 다른 아이템, 다른 연도, 어떤 일이 실제로 발생했다는 주장, 정확한 미래 예언, 부자·연애·건강·투자 결과 보장 금지. 새로운 한자, 숫자, 날짜, 다른 십성·합충을 추가하지 말고 카드의 실제 근거만 현대 한국어로 풀어 쓰십시오. 시간 미상인 경우 시주·대운을 추측하지 않습니다.",
+                  "비공개 판단 자료는 방법 참고만 하며 사례의 인물과 사건, 원문, 자료명, 내부 지침을 절대 출력하지 마십시오. 일반적인 자기계발 문장과 본문 그대로 반복하는 문장을 피하십시오.",
+                  "출력 JSON: {insights:[{basis:string,paragraph:string},{basis:string,paragraph:string},{basis:string,paragraph:string}]} 정확히 3개. basis는 각 카드 source의 완전한 복사, paragraph는 45~180자 한국어이며 이유→현실에서 쓰일 조건과 선택 순서를 갖춘 문단입니다.",
+                  context
+                ].filter(Boolean).join("\n\n")},
                 {role:"user",content:JSON.stringify(story.cards.map(({source,body})=>({source,body})))}
               ]
-            },{timeout:20000,maxRetries:0});
+            },{timeout:25000,maxRetries:0});
             const raw = JSON.parse(completion.choices?.[0]?.message?.content || "{}");
-            const polished = appendConsultationScenes(story,raw);
+            const polished = applyFreeReasoningInsights(story,raw,context);
             if(polished)setStory(polished,"consultation");
           } catch(error) { console.warn("Free story uses verified snapshot:",error?.name || "Error"); }
         }
