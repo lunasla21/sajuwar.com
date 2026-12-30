@@ -279,6 +279,41 @@
     font-size: 14px;
     font-weight: 850;
   }
+  /* Cinematic free tasting report: artwork with actual chart evidence beneath it. */
+  .dossier-weapon {
+    min-height: 205px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 96px 18px 20px;
+    border: 1px solid #b28b46;
+    border-radius: 15px;
+    background: linear-gradient(180deg,#17130f08 0%,#17130f44 25%,#17130fe8 70%,#17130f 100%),
+      url('/assets/sw-worldview-hero.webp') center 43% / cover #17130f;
+  }
+  .dossier-glyph { opacity: .25; top: 5px; color: #ffdb8f; text-shadow: 0 0 20px #ffc66c88 }
+  .dossier-hook { max-width: none; font-size: 15px; line-height: 1.68 }
+  .dossier-signals.story-mode {
+    display:grid; gap:14px; padding:0; background: transparent; border-radius:0;
+  }
+  .dossier-signals.story-mode li {
+    display:block; padding:0; border:1px solid #a38042; border-radius:14px; overflow:hidden;
+    background:#f7eddb; box-shadow:0 6px 24px #0005;
+  }
+  .dossier-signals.story-mode li + li { border-top:1px solid #a38042 }
+  .dossier-art { position:relative; height:clamp(145px,36vw,210px); overflow:hidden; background:#28201a; }
+  .dossier-art img { width:100%; height:100%; display:block; object-fit:cover; object-position:center 48%; }
+  .dossier-art::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg,transparent 35%,#18110dcc); pointer-events:none; }
+  .dossier-art .dossier-signal-label { position:absolute; z-index:1; left:15px; bottom:14px; margin:0; color:#fff0cc; font-size:14px; letter-spacing:.03em; text-shadow:0 2px 8px #000; }
+  .dossier-signals.story-mode .dossier-story-copy{padding:17px 16px 20px;}
+  .dossier-signals.story-mode .dossier-signal-source {
+    display:block; color:#684a22; font-size:12px; line-height:1.5;
+    margin:0 0 11px; padding:7px 9px; border:1px solid #d6bd86; border-radius:7px; background:#fff4dc;
+  }
+  .dossier-signals.story-mode h3 { font-size:21px; line-height:1.35; margin:0 0 10px; color:#412617 }
+  .dossier-signals.story-mode .dossier-signal-body { font-size:15px; line-height:1.8; white-space:pre-line; color:#2d241b; }
+  .dossier-mission { background:linear-gradient(90deg,#18231fea,#18231fd9),url('/assets/sw-worldview-daily.webp') center/cover; }
+  .dossier-upgrade { background:linear-gradient(90deg,#281e16f0,#281e16d9),url('/assets/sw-worldview-master.webp') center/cover; }
   .dossier-chart {
     border: 1px solid #52524a;
     border-radius: 8px;
@@ -391,7 +426,7 @@
           <span class="free-badge">FREE · 원국 정밀 브리핑</span>
           <p class="eyebrow">SCOUT OFFICER · ONLINE</p>
           <h3>무료 사주 정밀 분석<span>당신의 원국에는 어떤 무기가 숨어 있을까?</span></h3>
-          <p>계절과 원국의 판세, 숨은 아이템, 재물·직업·인연과 다가오는 세운까지 분석합니다.</p>
+          <p>나의 원국 전장, 숨은 아이템 하나, 운을 활용할 타이밍을 먼저 만나보세요.</p>
           <button class="open-recon" type="button">무료로 나의 전쟁터 확인하기 →</button>
           <p class="free-microcopy">결제 없이 시작 · 개인별 원국 분석</p>
         </div>
@@ -666,12 +701,23 @@
       ];
       const hasDossier = Array.isArray(dossier.cards) && dossier.cards.length > 0;
       const cards = hasDossier ? dossier.cards : fallbackCards;
-      byId("dossierSignals").replaceChildren(...cards.map(({ label, title, body, source }) => {
+      const stageArt = {
+        terrain:{src:"/assets/sw-premium-map.webp",alt:"사주 원국을 상징하는 웅장한 전장 지도"},
+        item:{src:"/assets/sw-worldview-money.webp",alt:"숨겨진 아이템을 발견하는 장면"},
+        timing:{src:"/assets/sw-worldview-timing.webp",alt:"운의 스위치와 때가 맞물리는 문"}
+      };
+      const storyMode = cards.some(c=>Boolean(stageArt[c.stage]));
+      byId("dossierSignals").classList.toggle("story-mode",storyMode);
+      byId("dossierSignals").replaceChildren(...cards.map(({ label, title, body, source, stage }) => {
         const item = make("li");
-        const meta = make("div");
+        const meta = make("div",storyMode?"dossier-art":"");
+        if (storyMode && stageArt[stage]) {
+          const art=make("img"); art.src=stageArt[stage].src; art.alt=stageArt[stage].alt; art.loading="lazy"; art.decoding="async";
+          meta.append(art);
+        }
         meta.append(make("p", "dossier-signal-label", label));
-        if (source) meta.append(make("small", "dossier-signal-source", source));
-        const copy = make("div");
+        const copy = make("div",storyMode?"dossier-story-copy":"");
+        if (source) (storyMode?copy:meta).append(make("small","dossier-signal-source",source));
         copy.append(make("h3", "", title), make("p", "dossier-signal-body", body));
         item.append(meta, copy);
         return item;
@@ -777,14 +823,14 @@
         const marker=JSON.stringify(payload);
         recon.dataset.analysisMarker=marker;
         const note=document.getElementById("analysisUpgradeStatus");
-        note.textContent="원국 분석 완료 · 개인별 심층 풀이를 작성하고 있습니다.";
+        note.textContent="무료 전장 브리핑 완료 · 현실 적용 예시를 준비하고 있습니다.";
         requestReport(false).then(deep=>{
           if(recon.dataset.analysisMarker!==marker||!document.querySelector('[data-recon="result"]').classList.contains("active"))return;
           if(deep.preview?.generation==="consultation"){
             renderReconResult(deep,payload);
-            note.textContent="개인별 심층 풀이 완료";
-          }else note.textContent="원국 기반 분석 완료 · 심층 풀이 연결이 원활하지 않습니다.";
-        }).catch(()=>{if(recon.dataset.analysisMarker===marker)note.textContent="원국 기반 분석 완료 · 심층 풀이 연결이 원활하지 않습니다.";});
+            note.textContent="무료 전장 브리핑 완료";
+          }else note.textContent="무료 전장 브리핑 완료";
+        }).catch(()=>{if(recon.dataset.analysisMarker===marker)note.textContent="무료 전장 브리핑 완료";});
       } catch (error) {
         clearInterval(timer);
         console.warn("Free report:",error?.name);
