@@ -4,6 +4,8 @@
   const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
   const message = $('message');
   let products = [], user, config, order, bank;
+  const requestedOrder = new URLSearchParams(location.search).get('order_id');
+  let statusTimer, statusInFlight = false, receiptTerminal = false, depositSubmitting = false, depositVersion = 0;
   const compatibilityProfileStorageKey = 'sajuwar-compatibility-profile';
   let compatibilityProfile;
   try {
@@ -53,7 +55,7 @@
     $('deliveryPeriod').textContent = p.id === 'saju_lecture' ? '제공 일정 및 이용기간 확정 전으로 신규 구매를 받지 않습니다.' : '결제 승인(무통장입금은 입금 확인) 후 분석 대상 1건의 디지털 리포트 이용권을 제공합니다. 결제 승인일(무통장입금은 입금 확인일)부터 3개월 동안 구매한 리포트를 추가 결제 없이 다시 열람할 수 있습니다. 지원되는 상품은 PDF 저장이 가능합니다.';
     $('description').replaceChildren(...(descriptions[p.id] || []).map(text => { const li = document.createElement('li'); li.textContent = text; return li; }));
     $('loginLink').href = '/login.html?return=' + encodeURIComponent(returnPath());
-    history.replaceState(null, '', returnPath());
+    if (!requestedOrder) history.replaceState(null, '', returnPath());
     const missingCompatibilityProfile = isCompatibilityReport() && !compatibilityProfile;
     $('cardButton').disabled = !user || !config.enabled || missingCompatibilityProfile;
     $('cardButton').textContent = config.enabled ? (config.testMode ? '테스트 카드 · 간편결제' : '카드 · 간편결제로 ' + money(p.amount) + ' 결제') : '카드 · 간편결제 준비 중';
@@ -85,14 +87,69 @@
     if (isCompatibilityReport()) fields.compatibility_profile = compatibilityProfile;
     return fields;
   }
-  function showDeposit() {
+  function stopStatusTimer() { clearTimeout(statusTimer); statusTimer = undefined; }
+  function scheduleStatus(delay = 5000) {
+    stopStatusTimer();
+    if (order && !receiptTerminal && !document.hidden) statusTimer = setTimeout(refreshDeposit, delay);
+  }
+  function renderDepositState(active) {
+    const confirmed = order.status === '확인완료', canceled = order.status === '취소';
+    const reported = Boolean(order.deposit_marked_at);
+    receiptTerminal = canceled || confirmed && (active || (Date.parse(order.access_expires_at || '') <= Date.now()));
+    $('depositEyebrow').textContent = confirmed ? 'PAYMENT CONFIRMED' : canceled ? 'ORDER CANCELED' : reported ? 'PAYMENT PENDING' : 'ORDER RECEIVED';
+    $('depositTitle').textContent = confirmed ? '입금 확인 완료' : canceled ? '주문이 취소되었습니다' : reported ? '입금 확인 대기 중' : '입금 정보를 확인해주세요';
+    $('depositGuide').textContent = confirmed
+      ? (active ? '관리자 입금 확인이 완료됐습니다. 구매한 리포트를 이용하실 수 있어요.' : receiptTerminal ? '리포트 열람 기간이 만료되었습니다.' : '입금 확인은 완료됐습니다. 이용권 상태를 확인하고 있어요.')
+      : canceled ? '이 주문은 취소되었습니다. 문의가 필요하면 고객센터에 연락해주세요.'
+      : reported ? '관리자가 확인하면 이 화면이 자동으로 바뀝니다.' : '입금 후 아래 버튼을 눌러주세요. 관리자 확인 후 이용 가능합니다.';
+    $('depositInput').hidden = confirmed || canceled || reported;
+    $('depositButton').disabled = depositSubmitting || confirmed || canceled || reported;
+    $('depositAccess').textContent = confirmed && active ? '구매한 리포트 확인하기 →' : '구매내역 확인';
+    $('depositRefresh').hidden = false;
+    $('depositMessage').textContent = confirmed && active ? '✓ 입금 확인 및 이용권 지급 완료' : reported && !confirmed && !canceled ? '입금 확인 요청이 접수되었습니다. 확인 결과를 기다려주세요.' : '';
+    const rows = [['주문번호', order.id], ['상품명', order.campaign_year ? order.campaign_year + ' ' + order.product_name : order.product_name], ['입금금액', money(order.amount)]];
+    if (!confirmed && !canceled) rows.push(['은행', bank.bankName], ['계좌번호', bank.accountNumber], ['예금주', bank.accountHolder]);
+    $('bankDetails').replaceChildren(...rows.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
+  }
+  async function readDeposit(id) {
+    const response = await fetch('/api/orders/' + encodeURIComponent(id) + '/bank-status', {headers, cache:'no-store'});
+    if (!response.ok) { const error = new Error(response.status === 401 ? '다시 로그인 후 입금 상태를 확인해주세요.' : response.status === 404 ? '입금 주문을 찾을 수 없습니다.' : '입금 상태를 일시적으로 확인하지 못했습니다.'); error.status = response.status; throw error; }
+    return response.json();
+  }
+  async function refreshDeposit() {
+    if (!order || statusInFlight || depositSubmitting || document.hidden) return;
+    stopStatusTimer();
+    statusInFlight = true;
+    const id = order.id, version = depositVersion;
+    $('depositRefresh').disabled = true;
+    try {
+      const latest = await readDeposit(id);
+      if (depositSubmitting || version !== depositVersion || order?.id !== id || latest.order?.id !== id) return;
+      order = latest.order;
+      renderDepositState(latest.active === true);
+    } catch (error) {
+      if (order?.id !== id) return;
+      $('depositMessage').textContent = error.status === 401 || error.status === 404 ? error.message : '연결이 불안정합니다. 잠시 후 상태를 다시 확인합니다.';
+      if (error.status === 401 || error.status === 404) receiptTerminal = true;
+    } finally {
+      statusInFlight = false;
+      $('depositRefresh').disabled = false;
+      scheduleStatus(version !== depositVersion ? 0 : 5000);
+    }
+  }
+  function showDeposit(active = false) {
     if (order.compatibility_profile) sessionStorage.removeItem(compatibilityProfileStorageKey);
     $('checkout').hidden = true; $('depositPanel').hidden = false;
-    const rows = [['주문번호', order.id], ['상품명', order.campaign_year ? order.campaign_year + ' ' + order.product_name : order.product_name], ['입금금액', money(order.amount)], ['은행', bank.bankName], ['계좌번호', bank.accountNumber], ['예금주', bank.accountHolder]];
-    $('bankDetails').replaceChildren(...rows.flatMap(([key, value]) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = key; dd.textContent = value; return [dt, dd]; }));
     $('depositorName').value = order.depositor_name || user.name;
+    history.replaceState(null, '', '/payment.html?product=' + encodeURIComponent(order.product_id) + '&order_id=' + encodeURIComponent(order.id));
+    renderDepositState(active);
     window.scrollTo(0, 0);
+    void refreshDeposit();
   }
+  $('depositRefresh').addEventListener('click', refreshDeposit);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopStatusTimer(); else void refreshDeposit(); });
+  window.addEventListener('pageshow', () => { void refreshDeposit(); });
+  window.addEventListener('focus', () => { void refreshDeposit(); });
   let sdkPromise;
   function loadSDK() {
     if (window.TossPayments) return Promise.resolve();
@@ -122,9 +179,10 @@
   $('depositButton').addEventListener('click', async () => {
     const depositor = $('depositorName').value.trim();
     if (!depositor) { $('depositMessage').textContent = '입금자명을 입력해주세요.'; return; }
-    $('depositButton').disabled = true;
-    try { await jsonRequest('/api/orders/' + encodeURIComponent(order.id) + '/deposit-complete', { depositor_name: depositor }); $('depositMessage').textContent = '입금 확인 대기로 접수되었습니다. 관리자 확인 후 이용 가능합니다.'; }
-    catch (error) { $('depositMessage').textContent = error.message; $('depositButton').disabled = false; }
+    depositSubmitting = true; depositVersion++; stopStatusTimer(); $('depositButton').disabled = true;
+    try { const result = await jsonRequest('/api/orders/' + encodeURIComponent(order.id) + '/deposit-complete', { depositor_name: depositor }); order = result.order; renderDepositState(false); }
+    catch (error) { $('depositMessage').textContent = error.message; }
+    finally { depositSubmitting = false; $('depositButton').disabled = Boolean(order.deposit_marked_at) || order.status !== '입금대기'; void refreshDeposit(); }
   });
   try {
     const [catalogResponse, configResponse, meResponse, inicisResponse] = await Promise.all([fetch('/api/products'), fetch('/api/payments/config'), token ? fetch('/api/auth/me', { headers }) : Promise.resolve(null),fetch('/api/inicis/config',{cache:'no-store'}).catch(()=>null)]);
@@ -142,5 +200,15 @@
     $('buyerEmail').readOnly = Boolean(user?.email); $('buyerPhone').readOnly = Boolean(user?.phone);
     for (const id of ['buyerEmail','buyerPhone','application']) $(id).addEventListener('input', saveDraft);
     $('productId').addEventListener('change', render); render();
+    if (requestedOrder) {
+      if (!user) {
+        $('loginLink').href = '/login.html?return=' + encodeURIComponent(location.pathname + location.search);
+        $('contactFields').hidden = true;
+        message.textContent = '로그인하면 기존 입금 주문의 상태를 확인할 수 있어요.';
+      } else {
+        try { const latest = await readDeposit(requestedOrder); order = latest.order; showDeposit(latest.active === true); }
+        catch (error) { message.textContent = error.message; }
+      }
+    }
   } catch (error) { message.textContent = error.message; }
 })();

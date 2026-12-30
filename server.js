@@ -1940,7 +1940,23 @@ app.post("/api/orders/:id/deposit-complete", (req, res) => {
   }
 });
 
+// Read-only receipt for the signed-in owner. Never expose birth profiles or other orders.
+app.get("/api/orders/:id/bank-status", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const user = requireLogin(req, res);
+  if (!user) return;
+  const order = orderStore.findOrder(req.params.id);
+  if (!order || order.user_id !== user.id || order.payment_method !== "bank_transfer") {
+    return res.status(404).json({error:"입금 주문을 찾을 수 없습니다."});
+  }
+  const {id, product_id, product_name, campaign_year, amount, status, depositor_name, deposit_marked_at, access_expires_at} = order;
+  const active = status === orderStore.ORDER_STATUS.CONFIRMED &&
+    orderStore.hasPurchase({ user_id:user.id, product_id, order_id:id });
+  res.json({order:{id, product_id, product_name, campaign_year, amount, status, depositor_name, deposit_marked_at, access_expires_at}, active});
+});
+
 app.get("/api/my/orders", (req, res) => {
+  res.set("Cache-Control", "no-store");
   const user = requireLogin(req, res);
   if (!user) return;
   res.json({ orders: orderStore.findUserOrders({ user_id: user.id }) });
