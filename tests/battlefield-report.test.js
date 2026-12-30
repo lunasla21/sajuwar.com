@@ -66,3 +66,23 @@ test('entry report adds five editorial artworks at matching chapters, retains ev
  for(let i=1;i<=10;i++)assert.ok(entry.includes('원문 보존 테스트 '+i+'번 문단'));
  assert.equal(entry.replace(/<div class="entry-chapter-art">.*?<\/div>/g,''),other);
 });
+
+test('masterbook versions add six original chapter paintings without changing prose or diagrams',()=>{
+ const titles=Array.from({length:31},(_,i)=>'원문 챕터 '+(i+1));
+ Object.assign(titles,{2:'원국의 생극합충과 세력 분석',7:'숨겨진 무기 창고',9:'인생 전체 대운 스위치 지도',17:'2031년 辛亥 무기 발동 전략',23:'재물 전장',30:'최종 전쟁 명령'});
+ const raw=titles.map((title,i)=>`${i+1}. ${title}\n원문 보존 확인 ${i+1}번 문단\n`).join('\n');
+ const render=(product_id,report_version)=>{const root={innerHTML:'',classList:{add(){}},querySelectorAll(){return []},querySelector(){return null}};report.render(root,{pillars,result:raw,product_id,report_version});return root.innerHTML};
+ const base=render('master_intelligence_report',undefined), other=render('premium_ai_report','master-battlebook-v4');
+ for(const version of ['master-battlebook-v1','master-battlebook-v3','master-battlebook-v4']){
+  const master=render('master_intelligence_report',version);
+  assert.equal((master.match(/class="master-chapter-art"/g)||[]).length,6);
+  for(const [i,asset] of [[2,'terrain'],[7,'vault'],[9,'gate'],[17,'timing'],[23,'growth'],[30,'summit']]){
+   const chapter=master.split('id="battle-chapter-'+i+'"')[1].split('</section>')[0];
+   assert.match(chapter,new RegExp('/assets/sw-master-art-'+asset+'\\.webp'));assert.match(chapter,/<svg /);
+  }
+  for(let i=1;i<=31;i++)assert.ok(master.includes('원문 보존 확인 '+i+'번 문단'));
+  if(version==='master-battlebook-v4')assert.equal(master.replace(/<div class="master-chapter-art">.*?<\/div><\/div>/g,''),base);
+ }
+ assert.doesNotMatch(other,/master-chapter-art/);
+ assert.doesNotMatch(render('premium_report','entry-battlefield-v1'),/master-chapter-art/);
+});

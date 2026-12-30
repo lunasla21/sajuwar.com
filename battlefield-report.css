@@ -10,3 +10,12 @@
 .entry-chapter-art{display:flex;justify-content:center;align-items:center;background:#0a1019;border-bottom:1px solid #a58d5d36;overflow:hidden}
 .entry-chapter-art img{display:block;width:auto;height:auto;max-width:100%;max-height:340px}
 .pdf-sheet .entry-chapter-art img{width:auto;height:auto;max-width:100%;max-height:220px}
+
+/* Masterbook-only editorial chapter art; preserve computed charts and PDF capture. */
+.master-chapter-art{overflow:hidden;background:#15120e;border-bottom:1px solid #b895564d}
+.master-chapter-art img{display:block;width:100%;height:auto;max-height:390px;object-fit:contain;background:#14110d}
+.master-art-label{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 12px;padding:10px 14px;color:#e9c985;background:linear-gradient(90deg,#36281b,#17130f)}
+.master-art-label b{font-size:12px;letter-spacing:.04em}
+.master-art-label span{font-size:9px;color:#d2bfa3}
+.pdf-sheet .master-chapter-art img{width:100%;height:auto;max-height:215px;object-fit:contain}
+.pdf-sheet .master-art-label{padding:6px 10px}
