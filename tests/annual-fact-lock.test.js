@@ -66,3 +66,11 @@ test('ordinary Korean verb endings do not trigger chart-term false positives',()
  assert.ok(f.proseIssue('원국일지는 배우자 관계의 근거라고 판단합니다. '.repeat(5)));
  assert.ok(f.proseIssue('시주와 일지의 관계를 바탕으로 명리 근거를 해석합니다. '.repeat(5)));
 });
+
+test('stem and branch words are not matched inside ordinary Korean verbs and nouns',()=>{
+ const prose='정해지지 않은 조건을 표시하고 기존에 책임진 일정을 해치지 않는지 확인합니다. 맡아서 끝낼 일이 무엇인지 정해지지 않았다면 미룬다.';
+ assert.equal(f.proseIssue(prose),'');
+ assert.ok(f.proseIssue('정미년의 변화와 경진일주 관계를 재차 해석하는 잘못된 설명입니다. '.repeat(3)));
+ assert.ok(f.proseIssue('임진 일은 실제 인생의 특정 사건을 단정한다는 잘못된 설명입니다. '.repeat(3)));
+ assert.ok(f.proseIssue('정해 지지 관계를 새로 주장하는 문구는 허용하지 않는다. '.repeat(3)));
+});
