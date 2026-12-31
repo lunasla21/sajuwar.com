@@ -4,7 +4,7 @@ process.env.SAJUWAR_DATA_DIR=dataDir;process.env.OPENAI_API_KEY='test-only-no-re
 const realFetch=global.fetch,requests=[];
 const fields=['analysis','weapon_explanation','opportunity','caution','action'];
 let omitMonth=false;
-const mockMonthly=facts=>({months:facts.map((m,i)=>({id:m.id,source_id:m.facts[0].id,weapon_id:m.weapons[0]?.id||'none',...Object.fromEntries(fields.map((k,j)=>[k,'모의 검증 '+(i+1)+'번째 달 '+(j+1)+'번째 항목입니다. 해당 월의 조건에 맞추어 실제 상담 내용을 작성할 자리를 구분합니다.']))})).slice(0,omitMonth?11:12)});
+const mockMonthly=facts=>({months:Object.fromEntries(facts.slice(0,omitMonth?11:12).map((m,i)=>[m.id,{source_id:m.sources[0].id,weapon_id:m.weapons[0]?.id||'none',...Object.fromEntries(fields.map((k,j)=>[k,'모의 검증 '+(i+1)+'번째 달 '+(j+1)+'번째 항목입니다. 해당 월의 조건에 맞추어 실제 상담 내용을 작성할 자리를 구분합니다.']))}]))});
 const mockBase=Array.from({length:13},(_,i)=>(i+1)+'. 기존 연간 원문 '+(i+1)+'\n기존 연간 분석 모의 본문 '+(i+1)).join('\n\n');
 global.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input.url||String(input));

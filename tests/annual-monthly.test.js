@@ -39,3 +39,31 @@ test('the full text and web/PDF paragraph path retain all 12 months and the orig
  const html=fs.readFileSync(path.join(__dirname,'../report-view.html'),'utf8');assert.match(html,/chapter\.querySelectorAll\("\.chapter-prose p"\)/);assert.match(html,/월별 전략 무료 보강/);
  view.render(container,{...data,product_id:'master_intelligence_report'});assert.doesNotMatch(container.innerHTML,/class="annual-month-card"/);
 });
+
+test('closed monthly schema binds each selected source and weapon to its own month',()=>{
+ const contract=annual.monthContract(facts);
+ const m=contract.responseFormat.json_schema.schema.properties.months;
+ assert.deepEqual(m.required,facts.map(f=>f.id));
+ assert.equal(m.additionalProperties,false);
+ const value={months:Object.fromEntries(contract.input.map((f,i)=>[f.id,{source_id:f.sources[0].id,weapon_id:f.weapons[0]?.id||'none',...Object.fromEntries(fields.map((k,j)=>[k,'검증용 '+(i+1)+'번째 월 '+(j+1)+'번째 항목의 충분한 길이로 실제 내용을 설명하는 모의 문장입니다.']))}]))};
+ assert.ok(annual.decodeMonthlyContract(value,facts));
+ value.months.M01.source_id='M01';assert.equal(annual.decodeMonthlyContract(value,facts),null);
+ value.months.M01.source_id='S01';delete value.months.M12;assert.equal(annual.decodeMonthlyContract(value,facts),null);
+ for(const month of contract.input)for(const fact of month.sources)assert.doesNotMatch(fact.label,/\p{Script=Han}/u);
+ assert.match(annual.monthStemRelation('庚','丙'),/월간\(화\)이 일간\(금\)을 극함/);
+});
+test('base validation rejects wrong annual ganji and explicit wrong current cycle or ten-god',()=>{
+ const base=Array.from({length:13},(_,i)=>i+1+'. 제목 '+(i+1)+'\n원문 '+(i+1)).join('\n\n');
+ const ctx={year:2027,pillars,daewoon:{list:[{ganji:'癸酉',startYear:2021,endYear:2030}]},getTenGod};
+ assert.equal(annual.annualBaseIssue(base+'\n2027년 丁未 세운',ctx),'');
+ assert.match(annual.annualBaseIssue(base+'\n2036년 丁未 세운',ctx),/세운 간지 불일치/);
+ assert.match(annual.annualBaseIssue(base+'\n현재 대운은 甲辰',ctx),/현재 대운 간지 불일치/);
+ assert.match(annual.annualBaseIssue(base+'\n辛(정관)',ctx),/십성 불일치/);
+});
+
+test('monthly prose catches unambiguous incorrect Hangul relation claims',()=>{
+ const f={stemRelation:'월간(화)이 일간(금)을 극함',branch:'戌',facts:[{label:'월지 戌와 일주 辰 冲'}]};
+ assert.equal(annual.monthlyProseIssue('월간 병화와 일간 경금은 상생 관계로 돕습니다.',f),'월간과 일간 생극 불일치');
+ assert.equal(annual.monthlyProseIssue('사와 술의 충 관계를 주의합니다.',f),'월지 관계 불일치');
+ assert.equal(annual.monthlyProseIssue('진과 술의 충 관계를 조심합니다.',f),'');
+});

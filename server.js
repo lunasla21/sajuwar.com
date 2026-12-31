@@ -160,9 +160,10 @@ const client = process.env.OPENAI_API_KEY
 const REPORT_GENERATION_TIMEOUT_MS =
   Number(process.env.SAJUWAR_REPORT_TIMEOUT_MS || "") || 55000;
 
-function createChatCompletionWithTimeout(body) {
+function createChatCompletionWithTimeout(body,options={}) {
   return client.chat.completions.create(body, {
     timeout: REPORT_GENERATION_TIMEOUT_MS,
+    ...options,
   });
 }
 
@@ -1591,6 +1592,14 @@ async function handleAnalyze(req, res) {
       });
     }
 
+    const annualGrounding=monthlyEnabled?[
+      "연간 상품은 대상 연도 한 해의 구체적인 실행 전략만 분석한다. 다른 연도의 간지를 추측하거나 현재 대운을 변경하지 않는다.",
+      "대상 세운 고정: "+campaignYear+"년 "+sewoon.list[0].ganji+".",
+      "대상 세운과 연결되는 대운 후보(연도 범위만 확인, 교운일 추정 금지): "+(timeUnknown?"출생시간 미상, 대운 해석 제외":JSON.stringify(daewoon.list.filter(d=>campaignYear>=d.startYear&&campaignYear<=d.endYear))),
+      "서버 확정 일간 기준 십성 및 오행 작용: "+Object.keys(stemPolarity).map(stem=>stem+"="+getTenGod(pillars.day[0],stem)+" ("+annualMonthly.monthStemRelation(pillars.day[0],stem)+")").join(" / "),
+      "명리 계산 검증 사실: "+freeAnalysisEvidence,
+      "연간 본문의 1~13장 제목을 빠짐없이 작성한다. 정확한 월별 구간과 월별 전략은 서버에서 별도 분석하므로 일반 연간 본문에 월운을 추측해 쓰지 않는다."
+    ].join("\n"):"";
     let prompt = `${aiBrainContext.prompt}
 
 ${buildCounselingStyleGuide(name)}
@@ -1727,6 +1736,7 @@ SAJUWAR 해석 원칙:
           },
           ...(privateRulesGuidance ? [{ role: "system", content: privateRulesGuidance }] : []),
           ...(reconstructedReadingGuidance ? [{ role: "system", content: reconstructedReadingGuidance }] : []),
+          ...(monthlyEnabled?[{role:"system",content:"다음 서버 계산 자료는 모든 기존 예시보다 우선하는 확정 사실이다. "+annualGrounding}]:[]),
           { role: "system", content: "최종 문체 규칙: 고객의 가상 발언이나 반응을 만들지 않는다. 맞아요, 맞아 등의 추임새를 반복하거나 인용하지 않는다. 분석과 조언은 상담자가 직접 서술한다. 이 문체 규칙은 예시 자료의 문체보다 우선한다." },
           {
             role: "user",
@@ -1735,7 +1745,7 @@ SAJUWAR 해석 원칙:
         ],
         max_tokens: 24000,
         temperature: 0.75,
-      });
+      },monthlyEnabled?{timeout:Math.max(REPORT_GENERATION_TIMEOUT_MS,180000),maxRetries:0}:{});
 
       report = completion.choices[0].message.content;
       if(monthlyEnabled&&(!String(report||"").trim()||completion.choices[0].finish_reason!=="stop"))throw Error("연간 본문 생성 미완료");
@@ -1766,7 +1776,7 @@ SAJUWAR 해석 원칙:
           ],
           max_tokens: 24000,
           temperature: 0.72,
-        });
+        },monthlyEnabled?{timeout:Math.max(REPORT_GENERATION_TIMEOUT_MS,180000),maxRetries:0}:{});
         const expanded=expansion.choices[0].message.content;
         if(!monthlyEnabled||(String(expanded||"").trim()&&expansion.choices[0].finish_reason==="stop"))report=expanded;
       }
@@ -1788,6 +1798,8 @@ SAJUWAR 해석 원칙:
       calculator_version: "manseryeok-2.0.0",
     };
     if(monthlyEnabled){
+      const baseIssue=annualMonthly.annualBaseIssue(report,{year:campaignYear,pillars,daewoon:timeUnknown?null:daewoon,getTenGod});
+      if(baseIssue){console.error("연간 본문 생성 실패:",baseIssue);return res.status(503).json({result:"연간 본문 명리 검수가 완료되지 않았습니다. 추가 결제 없이 다시 시도할 수 있습니다."});}
       if(annualLockKey){
         while(annualBasePending.size>=12)annualBasePending.delete(annualBasePending.keys().next().value);
         annualBasePending.set(annualLockKey,{at:Date.now(),base:response});

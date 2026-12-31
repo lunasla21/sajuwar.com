@@ -36,7 +36,7 @@ function buildMonthlyFacts({year,pillars,daewoon,annual,timeUnknown,hiddenStems,
   const exactCycle=cycles.length===1&&!cycles.some(d=>d.startYear===civilYear||d.startYear===endYear)?cycles[0]:null;
   // Exact transfer dates are not available; report the candidates, not a fabricated boundary.
   const cycleLabel=timeUnknown?'출생시간 미상: 대운 판단 제외':exactCycle?exactCycle.ganji+' 대운 ('+exactCycle.startYear+'~'+exactCycle.endYear+'년)':cycles.length?cycles.map(d=>d.ganji+' '+d.startYear+'~'+d.endYear+'년').join(' / ')+' · 교운일 미확정':'대운 구간 확인 필요';
-  const facts=[{id:'month-stem',label:'일간 '+dayStem+' 기준 월간 '+m.stem+' = '+god(m.stem)},
+  const facts=[{id:'month-stem',label:'일간 '+dayStem+' 기준 월간 '+m.stem+' = '+god(m.stem)+' · '+monthStemRelation(dayStem,m.stem)},
    {id:'month-hidden',label:'월지 '+m.branch+' 지장간 '+hidden.map(h=>h.stem+'('+h.tenGod+')').join('·')},
    {id:'annual-stem',label:'세운 '+annual.ganji+' · 세운 천간 '+yearStem+'('+god(yearStem)+')과 월간 '+m.stem+'('+god(m.stem)+')의 연결'}];
   function compare(target,key,label){
@@ -48,11 +48,25 @@ function buildMonthlyFacts({year,pillars,daewoon,annual,timeUnknown,hiddenStems,
   compare(yearBranch,'annual','세운');
   if(exactCycle)compare(exactCycle.ganji[1],'cycle','대운');
   for(const weapon of weapons)facts.push({id:'weapon-'+weapon.id,label:weapon.label+'와 월운에 같은 글자 확인 · 발동 조건 별도 판단'});
-  return {...m,stemTenGod:god(m.stem),hidden,cycleLabel,cycles,annualGanji:annual.ganji,facts,weapons};
+  return {...m,stemTenGod:god(m.stem),stemRelation:monthStemRelation(dayStem,m.stem),hidden,cycleLabel,cycles,annualGanji:annual.ganji,facts,weapons};
  });
 }
 const BODY_FIELDS=['analysis','weapon_explanation','opportunity','caution','action'];
-const schema={type:'json_schema',json_schema:{name:'annual_monthly_strategies',strict:true,schema:{type:'object',additionalProperties:false,required:['months'],properties:{months:{type:'array',items:{type:'object',additionalProperties:false,required:['id','source_id','weapon_id',...BODY_FIELDS],properties:Object.fromEntries(['id','source_id','weapon_id',...BODY_FIELDS].map(k=>[k,{type:'string'}]))}}}}}};
+// Guard unambiguous paired relationship claims even if expressed in Hangul.
+function monthlyProseIssue(value,f){
+ for(const line of value.split(/[.!?。\n]/u)){
+  if(/(?:월간.*일간|일간.*월간)/.test(line)){
+   if(/상생/.test(line)&&!f.stemRelation?.includes('생함'))return '월간과 일간 생극 불일치';
+   if(/상극/.test(line)&&!f.stemRelation?.includes('극함'))return '월간과 일간 생극 불일치';
+  }
+  for(const m of line.matchAll(/([자축인묘진사오미신유술해])\s*(?:와|과|·|및)\s*([자축인묘진사오미신유술해])\s*(?:의)?\s*(육합|충|해|파)(?=\s|[,.·]|$)/g)){
+   const reads='자축인묘진사오미신유술해',a=BRANCHES[reads.indexOf(m[1])],b=BRANCHES[reads.indexOf(m[2])],kind={육합:'六合',충:'冲',해:'害',파:'破'}[m[3]];
+   const valid=f.facts.some(x=>x.label.includes('월지 '+f.branch)&&x.label.includes(kind)&&x.label.includes(a)&&x.label.includes(b));
+   if(!valid)return '월지 관계 불일치';
+  }
+ }
+ return '';
+}
 function validateMonthly(raw,facts){
  let parsed;try{parsed=typeof raw==='string'?JSON.parse(raw):raw;}catch{return null;}
  if(!parsed||!Array.isArray(parsed.months)||parsed.months.length!==facts.length||facts.length!==12)return null;
@@ -64,22 +78,64 @@ function validateMonthly(raw,facts){
   for(const k of BODY_FIELDS){
    const value=typeof v[k]==='string'?v[k].trim():'';
    // The server carries exact characters/dates; avoid conflicting model labels and fixed predictions.
-   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|무조건|반드시\s*(?:성공|부자|돈을 벌)|확정적으로|맞아요|그렇죠|직접 해금 확정/u.test(value)||seenBody.has(value))return null;
+   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|무조건|반드시\s*(?:성공|부자|돈을 벌)|확정적으로|맞아요|그렇죠|직접 해금 확정/u.test(value)||seenBody.has(value)||monthlyProseIssue(value,f))return null;
    seenBody.add(value);prose[k]=value;
   }
   already.add(f.id);results.push({...f,source:source.label,weapon:weapon?weapon.label:'직접 연결 근거 부족 · 외부 월운과 준비 조건 중심',...prose});
  }
  return results.sort((a,b)=>a.index-b.index);
 }
+const HAN_READINGS=Object.fromEntries([...STEMS,...BRANCHES,...'木火土金水六合冲害破刑'].map((c,i)=>[c,([...('갑을병정무기경신임계'),...('자축인묘진사오미신유술해'),...('목화토금수육합충해파형')])[i]]));
+const koreanOnly=value=>String(value||'').replace(/\p{Script=Han}/gu,c=>HAN_READINGS[c]||'');
+const alias=(prefix,i)=>prefix+String(i+1).padStart(2,'0');
+function monthContract(facts){
+ const properties={},input=[];
+ for(const f of facts){
+  const sources=f.facts.map((x,i)=>({id:alias('S',i),label:koreanOnly(x.label)}));
+  const weapons=f.weapons.map((x,i)=>({id:alias('W',i),label:koreanOnly(x.label)}));
+  properties[f.id]={type:'object',additionalProperties:false,required:['source_id','weapon_id',...BODY_FIELDS],properties:{
+   source_id:{type:'string',enum:sources.map(x=>x.id),description:'이 달에 제공된 S번호 하나'},
+   weapon_id:{type:'string',enum:['none',...weapons.map(x=>x.id)],description:'이 달에 제공된 W번호 또는 직접 근거 부족 시 none'},
+   ...Object.fromEntries(BODY_FIELDS.map(k=>[k,{type:'string',description:'한국어로만 작성. 한자 또는 연도나 간지 문자, 근거 없는 명리관계 단정 금지. 각 항목 공백 제외 24자 이상.'}]))
+  }};
+  input.push({id:f.id,period:f.civilMonth,ganji:koreanOnly(f.ganji),season:f.season,stemTenGod:f.stemTenGod,cycle:koreanOnly(f.cycleLabel),annualGanji:koreanOnly(f.annualGanji),sources,weapons});
+ }
+ return {input,responseFormat:{type:'json_schema',json_schema:{name:'annual_monthly_verified',strict:true,schema:{type:'object',additionalProperties:false,required:['months'],properties:{months:{type:'object',additionalProperties:false,required:facts.map(f=>f.id),properties}}}}}};
+}
+function decodeMonthlyContract(raw,facts){
+ let obj;try{obj=typeof raw==='string'?JSON.parse(raw):raw;}catch{return null;}
+ const map=obj?.months;
+ if(!map||typeof map!=='object'||Array.isArray(map)||Object.keys(map).length!==facts.length)return null;
+ const months=[];
+ for(const f of facts){
+  const x=map[f.id];if(!x)return null;
+  const source=f.facts.find((_,i)=>alias('S',i)===x.source_id),weapon=f.weapons.find((_,i)=>alias('W',i)===x.weapon_id);
+  if(!source||(!weapon&&x.weapon_id!=='none'))return null;
+  months.push({...x,id:f.id,source_id:source.id,weapon_id:weapon?weapon.id:'none'});
+ }
+ return validateMonthly({months},facts);
+}
+function monthStemRelation(day,month){
+ const els=['목','화','토','금','수'],a=Math.floor(STEMS.indexOf(day)/2),b=Math.floor(STEMS.indexOf(month)/2);
+ if(a<0||b<0)return '';
+ if(a===b)return '같은 오행 '+els[a];
+ if((a+1)%5===b)return '일간('+els[a]+')이 월간('+els[b]+')을 생함';
+ if((b+1)%5===a)return '월간('+els[b]+')이 일간('+els[a]+')을 생함';
+ if((a+2)%5===b)return '일간('+els[a]+')이 월간('+els[b]+')을 극함';
+ if((b+2)%5===a)return '월간('+els[b]+')이 일간('+els[a]+')을 극함';
+ return '';
+}
 async function generateMonthly({client,facts,guidance,natalContext}){
- const body={model:'gpt-4.1-mini',temperature:0.45,max_tokens:10000,response_format:schema,messages:[
+ const contract=monthContract(facts);
+ const body={model:'gpt-4.1-mini',temperature:0.35,max_tokens:10000,response_format:contract.responseFormat,messages:[
   {role:'system',content:'SAJUWAR 명리 상담가. 원국은 전장, 지장간은 개인의 무기, 대운은 발휘 조건, 세운·월운은 행동 타이밍. 실제 계산 자료의 오행·월령·통근·십성·합충을 근거로, 개인의 현실 선택을 구체화한다. 성과 확정, 가상 생애 사건, 의료 진단, 투자 지시, 공포 금지. '+guidance},
-  {role:'user',content:'아래 월운 12개 모두 별도 JSON 객체로 답변한다. id와 source_id는 해당 월에 제공된 실제 id, weapon_id는 해당 월 weapons의 id 또는 근거 부족 시 none. 단순 글자 일치만으로 지장간 발동을 단정하지 않는다. analysis는 선택 근거와 원국·대운·세운 간 연결, weapon_explanation은 활용 또는 준비 조건, opportunity는 재물·직업·관계 중 구체적인 기회, caution은 제약·위험과 조절 방법, action은 검증 가능한 실제 행동과 완료 기준. 각각 공백 제외 24자 이상, 650자 이하, 서로 다른 문단으로. 정확한 간지·절입일·십성은 서버가 별도 표기하므로 본문에는 한자나 4자리 연도 대신 자연스러운 한국어로 표현한다. 대운 교운일 미확정이면 단정하지 말고 출생시간 미상일 때는 시주와 대운 판단 제외. 근거 없이 없는 사실을 추가 금지.\n[원국 자료]\n'+natalContext+'\n[검증 월운 자료]\n'+JSON.stringify(facts)}
+  {role:'system',content:'출력 형식과 사실 규칙은 다른 문체 지침보다 우선한다. 각 월 객체 키 및 선택 코드는 JSON 스키마의 열거값만 사용할 수 있다. 설명은 한국어로만 쓰고 한자나 연도/간지 표기를 반복하지 않는다. 서버가 주는 정확한 근거를 따르고, 합충형파나 생극 관계를 새로 주장하지 않는다. 근거가 부족하면 조건부로 설명한다.'},
+  {role:'user',content:'12개 월 키가 고정된 JSON 객체를 작성한다. 매 월 source_id는 그 월의 S번호만, weapon_id는 그 월의 W번호 또는 none만 선택한다. analysis는 선택된 근거의 현실 의미, weapon_explanation은 발휘의 조건, opportunity는 재물·직업·관계 중 구체적인 기회, caution은 제약과 조절, action은 실제 검증 가능한 행동과 완료 기준으로 서로 다르게 작성한다. 정확한 간지와 십성, 절입 시각, 원국 관계는 서버가 이미 표시한다. 본문에서는 한자·간지·연도를 반복하거나 새로운 합충·파·해 생극 관계를 단정하지 말고 선택한 근거의 작용을 생활 언어로 설명한다. 단순 동일 글자만으로 무기 발동을 확정하지 않는다. 각 항목 공백 제외 24자 이상, 650자 이하. 출생시간 미상은 시주·대운 제외.\n[원국 자료]\n'+koreanOnly(natalContext)+'\n[검증 월운 자료]\n'+JSON.stringify(contract.input)}
  ]};
  const completion=await client.chat.completions.create(body,{timeout:120000,maxRetries:0});
  const choice=completion.choices?.[0];
  if(!choice||choice.finish_reason!=='stop')throw Error('월별 분석 응답 미완료');
- const months=validateMonthly(choice.message?.content,facts);
+ const months=decodeMonthlyContract(choice.message?.content,facts);
  if(!months)throw Error('월별 분석 필수 내용 검수 실패');
  return months;
 }
@@ -100,4 +156,20 @@ function appendMonthlyReport(report,months,year){
  const content=months.map(m=>monthParagraphs(m).join('\n\n')).join('\n\n');
  return {result:existing+'\n\n'+chapter+'. '+year+'년 12개월 월별 전선 전략\n입춘부터 다음 입춘 직전까지, 양력 달력월이 아닌 절입 시각(한국 표준시)을 기준으로 분석합니다. 각 구간의 마지막 시각은 다음 월운 시작입니다.\n\n'+content,annual_monthly:{version:'solar-month-v1',year,chapter,months}};
 }
-module.exports={solarMonthWindows,buildMonthlyFacts,validateMonthly,generateMonthly,appendMonthlyReport,monthParagraphs,schema};
+function annualBaseIssue(report,{year,pillars,daewoon,getTenGod}){
+ const raw=String(report||'');
+ const headings=Array.from(raw.matchAll(/^\s*(?:#{1,6}\s*)?(?:\*\*)?(\d{1,2})[.)、]\s*\S/gm),m=>Number(m[1]));
+ if(![1,2,3,4,5,6,7,8,9,10,11,12,13].every(n=>headings.includes(n)))return '연간 필수 장 누락';
+ for(const m of raw.matchAll(/(19\d{2}|20\d{2})년\s*(?:의\s*)?([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s*(?:년|세운)/g)){
+  const y=Number(m[1]),actual=STEMS[(y-4)%10]+BRANCHES[(y-4)%12];if(m[2]!==actual)return '세운 간지 불일치';
+ }
+ for(const m of raw.matchAll(/([甲乙丙丁戊己庚辛壬癸])\s*(?:[木火土金水목화토금수])?\s*(?:은|는|이|가|[:：=])?\s*\(?\s*(비견|겁재|식신|상관|편재|정재|편관|정관|편인|정인)/g)){
+  if(getTenGod(pillars.day[0],m[1])!==m[2])return '십성 불일치';
+ }
+ const current=(daewoon?.list||[]).filter(c=>year>=c.startYear&&year<=c.endYear);
+ if(current.length===1&&!current.some(c=>c.startYear===year))for(const m of raw.matchAll(/현재\s*대운(?:은|는|이|가|[:：])?\s*([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])/g)){
+  if(m[1]!==current[0].ganji)return '현재 대운 간지 불일치';
+ }
+ return '';
+}
+module.exports={annualBaseIssue,solarMonthWindows,buildMonthlyFacts,validateMonthly,generateMonthly,appendMonthlyReport,monthParagraphs,monthContract,decodeMonthlyContract,monthStemRelation,monthlyProseIssue};
