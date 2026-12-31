@@ -1,6 +1,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const annual=require('./annual_monthly');
-const REVISION='annual-deep-v2';
+const lock=require('./annual_fact_lock');
+const REVISION='annual-fact-locked-v3';
 const TOTAL=25;
 const MIN_CHARS=2000;
 const chapters=[
@@ -51,7 +52,7 @@ function createCheckpointStore(dataDir){
  function clear(cp){if(cp?.file)try{fs.unlinkSync(cp.file);}catch{}}
  return {load,save,clear};
 }
-function countParts(cp){let n=0;for(let i=1;i<=13;i++)if(typeof cp?.parts['chapter-'+i]==='string')n++;for(let i=0;i<3;i++)if(Array.isArray(cp?.parts['months-'+i]))n+=cp.parts['months-'+i].length;return Math.min(TOTAL,n);}
+function countParts(cp){let n=0;for(let i=1;i<=13;i++)if(cp?.parts['chapter-'+i]?.blocks&&typeof cp.parts['chapter-'+i].blocks==='object')n++;for(let i=0;i<3;i++)if(Array.isArray(cp?.parts['months-'+i]))n+=cp.parts['months-'+i].length;return Math.min(TOTAL,n);}
 function specificNarrativeIssue(body,ctx){
  const pillars=ctx.pillars||{},names={년:'year',연:'year',월:'month',일:'day',시:'hour'};
  const stems='甲乙丙丁戊己庚辛壬癸',branches='子丑寅卯辰巳午未申酉戌亥';
@@ -98,33 +99,35 @@ function verifiedCheckpointMonths(raw,facts){
   return {...x,source_id:source.id,weapon_id:weapon?.id||'none'};
  });
  if(converted.some(x=>!x))return null;
- return annual.validateMonthly({months:converted},facts,{allowPartial:true});
+ return annual.validateMonthly({months:converted},facts,{allowPartial:true,locked:true});
 }
 async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGuidance,natalContext,checkpoint,persist,onProgress=()=>{},sanitize=x=>x}){
  const cp=checkpoint||{parts:{}},paragraphs=new Set(),outputs=new Map();
  let regeneratedEarlier=false;
  function save(key,value){cp.parts[key]=value;if(persist)persist(cp);onProgress(countParts(cp));}
+ const verifiedFacts=lock.buildFacts(ctx);
  const system=[
- '너는 SAJUWAR의 9,900원 연간 전선 전략서 전문 명리 상담가다. 원국은 전장, 지장간은 숨은 무기, 대운은 스위치, 세운은 행동의 타이밍이다. 실제 원국의 월령·통근·투간·생극·조후와 해당 연도 연결을 근거로 삼는다.',
- '아래 서버 확정 간지·연도·십성 및 오행 관계는 어떤 문체 예시보다 우선한다. 없는 합충형파, 시주, 대운 교운일, 고객 직업·결혼·질환·사건을 만들지 않는다. 강한 오행을 무조건 적으로 단정하거나 점수만으로 강약·용신을 확정하지 않는다.',
- '건강 진단, 투자 매매 지시, 성과 보장, 공포 표현 금지. 내부 비공개 자료는 판단 기준으로만 적용하고 원문·자료명·사례·출처를 출력하지 않는다. 같은 원국 내용을 반복하지 않고 각 장의 핵심 대상에 집중한다.',
- '한 장만 작성한다. 제목과 장 번호는 서버가 삽입한다. 소제목은 [소제목] 또는 일반 문장으로, 번호 목록을 사용하지 않는다. 판단 근거 → 해석 → 현실적 상황 → 행동 및 주의점으로 연결하며 충분한 문단을 작성한다. 정확한 사실과 각 장의 완결된 분량이 우선이다.'
+ '너는 SAJUWAR의 유료 연간 전선 전략서 전문 상담가다. 원국은 타고난 전장, 지장간은 가능성의 아이템, 대운은 발휘를 준비시키는 스위치, 세운은 행동할 타이밍이다. 사람은 도전하고 움직이며 선택할 때 기회를 활용할 수 있다.',
+ '서버에서 각 소주제의 정확한 명리 근거를 이미 고정했고 독자에게 그대로 표시한다. 모델은 그 근거를 해석하는 역할만 한다. 명식, 간지, 십성, 월령, 오행의 생극, 합충, 실제 교운일 등 명리 계산 사실을 본문에서 다시 말하거나 번역해서 주장하지 않는다. 생활 언어로 근거가 시사하는 가능성과 조건, 맞춤 행동을 설명한다.',
+ '건강 진단, 투자 매매 지시, 성과 보장, 공포 표현, 고객이 겪지 않은 사건 단정, 내부 자료명과 사례 출력 금지. 다른 장과 중복하지 말고 제시된 주제의 현실적 선택에 집중한다. 출생시간 미상인 경우 시주와 대운 해석 금지.',
+ '각 슬롯의 JSON 키는 고정. 해석 200자 내외, 성립의 조건 100자 내외, 실행 계획 130자 내외, 주의와 대안 100자 내외. 공백 제외 100/55/70/45자 이상, 6개 슬롯 합계 공백 제외 최소 1800자. 구체적 생활·업무 사례와 반대 조건, 선택 기준, 실행의 완료를 실제로 측정할 방법을 포함한다. 제목, 번호, 한자 및 명리 전문 용어를 쓰지 않는다.'
  ].join('\n');
  async function write(spec,extra=''){
-  const key='chapter-'+spec.n,saved=cp.parts[key];
-  const accept=body=>!chapterIssue(body,spec,ctx)&&!longParagraphs(body).some(p=>paragraphs.has(p))&&new Set(longParagraphs(body)).size===longParagraphs(body).length;
-  if(accept(saved)){for(const p of longParagraphs(saved))paragraphs.add(p);outputs.set(spec.n,saved);return saved;}
+  const key='chapter-'+spec.n,saved=cp.parts[key],plan=lock.planChapter(verifiedFacts,spec.n);
+  const accept=raw=>{const v=lock.validate(raw,plan,sanitize);if(!v.issue&&v.texts.some(p=>paragraphs.has(p)))return {issue:'다른 장과 해석 중복'};return v;};
+  function commit(v){v.texts.forEach(p=>paragraphs.add(p));outputs.set(spec.n,v.body);return v.body;}
+  const previous=accept(saved);
+  if(!previous.issue)return commit(previous);
   if(saved){delete cp.parts[key];if(persist)persist(cp);onProgress(countParts(cp));}
   let feedback='';
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:responseFormat,messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n공백 제외 최소 '+spec.min+'자. 목표 공백 제외 2700~3200자. 정확히 9개 문단을 빈 줄로 구분하고 문단마다 공백 제외 300자 이상을 작성하라. 각 문단은 서로 다른 근거·해석·조건·현실 행동을 다룬다. 번호·제목은 금지. 제공된 실제 원국 한자 두 글자 이상과 위치·십성·조건을 설명하되, 월령은 월주 '+ctx.pillars.month+'의 월지 '+ctx.pillars.month[1]+'에서만 판단하고 일지와 혼동하지 않는다. 천간·지지 표기는 반드시 한 글자로 한다. 동일한 천간 두 개는 천간합이 아니다. 생극 관계를 말할 때 주체와 대상을 반드시 서버 확정표와 일치시킨다. 제목 없이 body만 작성한다.\n'+extra+'\n'+feedback}]},{timeout:120000,maxRetries:0});
-    const choice=response.choices?.[0];if(choice?.finish_reason!=='stop'){feedback='이전 출력 미완료. 장 전체를 다시 작성한다.';continue;}
-    const body=sanitize(String(JSON.parse(choice.message.content).body||'').trim());
-    const long=longParagraphs(body);const issue=chapterIssue(body,spec,ctx)||(long.some(p=>paragraphs.has(p))||new Set(long).size!==long.length?'장 문단 반복':'');
-    if(issue){feedback='이전 검수 실패: '+issue+'. 사실과 분량을 충족하도록 이 장만 다시 작성한다.';continue;}
-    for(const p of longParagraphs(body))paragraphs.add(p);if(spec.n<13)regeneratedEarlier=true;save(key,body);outputs.set(spec.n,body);return body;
-   }catch(error){feedback='이전 응답 생성 또는 형식 오류. 동일 장을 다시 작성한다.';}
+    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:lock.contract(plan),messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n'+extra+'\n'+feedback+'\n[고정 근거 슬롯]\n'+JSON.stringify(plan)}]},{timeout:120000,maxRetries:0});
+    const choice=response.choices?.[0];if(choice?.finish_reason!=='stop'){feedback='이전 출력 미완료. 모든 슬롯을 다시 작성한다.';continue;}
+    const v=accept(choice.message?.content);
+    if(v.issue){feedback='이전 검수 실패: '+v.issue+'. 모든 슬롯의 정확한 생활 해석과 분량을 충족시킨다.';continue;}
+    if(spec.n<13)regeneratedEarlier=true;save(key,v.parts);return commit(v);
+   }catch(error){feedback='이전 응답 생성 또는 형식 오류. 모든 슬롯을 다시 작성한다.';}
   }
   throw Error('연간 챕터 '+spec.n+' 검수 미완료');
  }
@@ -134,7 +137,7 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
  if(regeneratedEarlier&&cp.parts["chapter-13"]){delete cp.parts["chapter-13"];if(persist)persist(cp);onProgress(countParts(cp));}
  await write(chapters[12],'[검수된 앞 장의 핵심 내용]\n'+synopsis);
  const base=chapters.map(s=>s.title+'\n'+outputs.get(s.n)).join('\n\n');
- const issue=annual.annualBaseIssue(base,ctx);if(issue)throw Error('연간 본문 통합 검수 미완료');
+ if(outputs.size!==13||chapters.some(s=>!outputs.has(s.n)))throw Error('연간 본문 통합 검수 미완료');
  const groups=Array.from({length:3},(_,i)=>monthlyFacts.slice(i*4,(i+1)*4));
  if(monthlyFacts.length!==12)throw Error('월운 계산 12개월 미완료');
  async function monthGroup(facts,i){
@@ -143,7 +146,7 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
   let last;
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true,retryHint:attempt?"이전 월별 응답이 필수 근거·한글 설명 검수를 통과하지 못했습니다. 이 그룹의 모든 월에 대해 확정 S/W 선택과 서로 다른 충분한 설명을 다시 작성하세요.":""});
+    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true,locked:true,retryHint:attempt?"이전 월별 응답이 필수 근거·한글 설명 검수를 통과하지 못했습니다. 이 그룹의 모든 월에 대해 확정 S/W 선택과 서로 다른 충분한 설명을 다시 작성하세요.":""});
     for(const m of months)for(const f of ['analysis','weapon_explanation','opportunity','caution','action'])m[f]=sanitize(m[f]);
     const verified=verifiedCheckpointMonths(months,facts);if(!verified)throw Error('월별 검수 실패');
     save(key,verified);return verified;

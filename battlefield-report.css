@@ -31,3 +31,6 @@
 .annual-month-field b{color:#e7c487;font-size:13px}
 .annual-month-card .annual-month-field:last-child{padding:12px;background:#b8914218;border-left:2px solid #e1bb71}
 @media(min-width:760px){.annual-month-card{padding:25px}}
+
+/* Fact-locked annual analysis: computed evidence separated from AI interpretation. */
+.annual-fact-block{margin:0 0 26px;padding:16px 14px;border:1px solid #9d845945;border-radius:9px;background:#ffffff03}.annual-fact-block:last-child{margin-bottom:0}.annual-fact-block .annual-fact-anchor{padding:10px 12px;border-left:3px solid #d5b473;background:#d5b47312;color:#f0d7aa;font-size:13px}.annual-fact-anchor b{display:inline-block;color:#e5c58c;font-size:11px;letter-spacing:.06em;margin-bottom:5px}.annual-fact-block p{margin-bottom:12px}.annual-fact-block p:last-child{margin-bottom:0}@media print{.annual-fact-block .annual-fact-anchor{color:#392a16;background:#fff7e7;border-left-color:#a57b39}.annual-fact-anchor b{color:#633e15}.annual-fact-block{background:white;border-color:#d0c3a7}}

@@ -1198,14 +1198,13 @@ async function handleAnalyze(req, res) {
         checkpoint=req.annualJob?.checkpoint||annualCheckpointStore.load(key,reportPurchase.report_profile||profile,campaignYear);
       }
       const monthlyFacts=annualMonthly.buildMonthlyFacts({year:campaignYear,pillars,daewoon,annual:sewoon.list[0],timeUnknown,hiddenStems,getTenGod});
-      const ctx={year:campaignYear,pillars,daewoon:timeUnknown?null:daewoon,getTenGod};
+      const ctx={year:campaignYear,pillars,daewoon:timeUnknown?null:daewoon,timeUnknown,hiddenStems,getTenGod,annualGanji:sewoon.list[0].ganji};
       const exactCycles=timeUnknown?[]:daewoon.list.filter(d=>campaignYear>=d.startYear&&campaignYear<=d.endYear);
       const custom=String(process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE||"").trim();
       const guidance=[getPrivateRulesGuidance(),getReconstructedReadingGuidance(),custom?"[비공개 전문 관법: 판단 원칙만 적용, 원문 및 출처 금지]\n"+custom:null].filter(Boolean).join("\n");
       const common=[
         "대상은 "+campaignYear+"년 "+sewoon.list[0].ganji+" 연간 전선 전략서다. 다른 연도 간지를 추측하지 않는다.",
-        "원국 확정 자료: "+JSON.stringify({pillars,gender:genderLabel,calendar:calendarLabel,timeUnknown}),
-        hiddenSummary,freeAnalysisEvidence,
+        "원국 확정 자료: "+JSON.stringify({pillars:timeUnknown?{year:pillars.year,month:pillars.month,day:pillars.day}:pillars,gender:genderLabel,calendar:calendarLabel,timeUnknown}),
         "서버 확정 십성 및 생극표: "+Object.keys(stemPolarity).map(stem=>stem+"="+getTenGod(pillars.day[0],stem)+" ("+annualMonthly.monthStemRelation(pillars.day[0],stem).replace(/월간/g,"대상 천간")+")").join(" / "),
         "확정 대상 세운: "+JSON.stringify(sewoon.list[0]),
         "대상 연도 대운 후보: "+(timeUnknown?"출생시간 미상: 시주와 대운 판단 제외":JSON.stringify(exactCycles)),

@@ -18,8 +18,8 @@ test('deep annual chapter rejects short, generic, repeated numbering and false b
 test('checkpoint is persistent and versioned by exact owner/order profile and year, never serves another order',()=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'annual-checkpoint-unit-'));try{
  const store=deep.createCheckpointStore(dir),profile={name:'가상',birth:'1990-01-15',time:'12:00',gender:'female',calendarType:'solar',timeUnknown:false,birthCountry:'KR',birthRegion:'서울'};
- const cp=store.load('account-a:order-1',profile,2027);cp.parts['chapter-1']=body;store.save(cp);
- const next=deep.createCheckpointStore(dir).load('account-a:order-1',profile,2027);assert.equal(next.parts['chapter-1'],body);assert.equal(deep.countParts(next),1);
+ const cp=store.load('account-a:order-1',profile,2027);cp.parts['chapter-1']={blocks:{B01:{interpretation:'test'}}};store.save(cp);
+ const next=deep.createCheckpointStore(dir).load('account-a:order-1',profile,2027);assert.deepEqual(next.parts['chapter-1'],{blocks:{B01:{interpretation:'test'}}});assert.equal(deep.countParts(next),1);
  assert.equal(deep.countParts(store.load('account-b:order-1',profile,2027)),0);
  assert.equal(deep.countParts(store.load('account-a:order-2',profile,2027)),0);
  assert.equal(deep.countParts(store.load('account-a:order-1',{...profile,time:'13:00'},2027)),0);

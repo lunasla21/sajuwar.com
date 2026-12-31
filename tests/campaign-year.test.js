@@ -6,20 +6,19 @@ let failChapter=0,failMonth='',gate=null,gatePromise=null;
 const fields=['analysis','weapon_explanation','opportunity','caution','action'];
 const mockBase=Array.from({length:13},(_,i)=>(i+1)+'. 이전 연간 원문 '+(i+1)+'\n이전 연간 분석 '+(i+1)).join('\n\n');
 function bodyFor(n,prompt){
- if(n===failChapter)return '짧은 오류';
- const actual=JSON.parse(prompt.split('원국 확정 자료: ')[1].split('\n')[0]).pillars;
- return Array.from({length:7},(_,j)=>('테스트 장 '+n+' 구분 문단 '+(j+1)+'입니다. 원국 '+actual.year+' 및 '+actual.day+'의 실제 계절과 생극, 대상 세운의 주어진 명리 근거에 맞추어 현실 행동을 구체적으로 설명하는 검수 전용 문장입니다. ').repeat(9)).join('\n\n');
+ const plan=JSON.parse(prompt.split('[고정 근거 슬롯]\n')[1]);
+ return {blocks:Object.fromEntries(plan.map((b,i)=>[b.slot,Object.fromEntries(['interpretation','condition','action','caution'].map((k,j)=>[k,n===failChapter?'짧은 오류':('테스트 장 '+n+' 검증 슬롯 '+(i+1)+' 항목 '+(j+1)+'에서는 생활 속 선택을 구체적으로 설명하고 조건과 현실 적용 및 완료 기준을 구분합니다. ').repeat(7)]))]))};
 }
 global.fetch=async(input,init)=>{
  const url=new URL(typeof input==='string'?input:input.url||String(input));
  if(url.hostname==='api.openai.com'){
   const req=JSON.parse(init.body),prompt=req.messages.at(-1).content,kind=req.response_format?.json_schema?.name;
   let result;
-  if(kind==='annual_chapter_body'){
+  if(kind==='annual_fact_locked_chapter'){
    const n=Number(prompt.split('[이번 장]\n').at(-1).match(/^\d+/)[0]);
    calls.push({type:'chapter',n,prompt});
    if(gatePromise){const promise=gatePromise;gatePromise=null;await promise;}
-   result=JSON.stringify({body:bodyFor(n,prompt)});
+   result=JSON.stringify(bodyFor(n,prompt));
   }else if(kind==='annual_monthly_verified'){
    const fact=JSON.parse(prompt.split('[검증 월운 자료]\n')[1]);const ids=fact.map(v=>v.id);
    calls.push({type:'months',ids,prompt});
@@ -51,7 +50,7 @@ test('async annual 13 chapters + 12 months, idempotence, interrupted chapter/gro
  const duplicate=await start(fresh,profile);assert.equal(duplicate.status,202);assert.equal((await duplicate.json()).state,'running');gate();
  const done=await wait(fresh);assert.equal(done.state,'done');assert.equal(done.completed,25);assert.equal(calls.filter(c=>c.type==='chapter').length,13);assert.equal(calls.filter(c=>c.type==='months').length,3);
  const result=orders.getReportCache({user_id:user.user.id,product_id:'premium_ai_report',order_id:fresh.id}).response;
- assert.equal(result.analysis_revision,deep.REVISION);assert.equal(result.verified_chapter_count,13);assert.equal(result.campaign_year,2027);assert.equal(result.annual_monthly.months.length,12);assert.match(result.result,/14\. 2027년 12개월 월별 전선 전략/);assert.equal(result.annual_monthly.months[0].ganji,'壬寅');assert.equal(result.annual_monthly.months.at(-1).endKst,'2028-02-04 16:31');
+ assert.equal(result.analysis_revision,deep.REVISION);assert.equal(result.verified_chapter_count,13);assert.equal((result.result.match(/\[판단 근거\]/g)||[]).length,78);assert.equal(result.campaign_year,2027);assert.equal(result.annual_monthly.months.length,12);assert.match(result.result,/14\. 2027년 12개월 월별 전선 전략/);assert.equal(result.annual_monthly.months[0].ganji,'壬寅');assert.equal(result.annual_monthly.months.at(-1).endKst,'2028-02-04 16:31');
  assert.match(calls[0].prompt,/2027년 丁未/);assert.equal((await runDirect(fresh,profile)).analysis_revision,deep.REVISION);assert.equal(calls.length,16);
  assert.equal((await start(fresh,profile)).status,200);assert.equal(calls.length,16);
  // Legacy campaign year is still derived from original order and uses the original generation path.

@@ -1,4 +1,5 @@
 const {getSolarTermsOfYear}=require('manseryeok');
+const {proseIssue}=require('./annual_fact_lock');
 const STEMS='甲乙丙丁戊己庚辛壬癸',BRANCHES='子丑寅卯辰巳午未申酉戌亥';
 const BOUNDARIES=['立春','驚蟄','淸明','立夏','芒種','小暑','立秋','白露','寒露','立冬','大雪','小寒','立春'];
 const LABELS={year:'년주',month:'월주',day:'일주',hour:'시주'};
@@ -67,7 +68,7 @@ function monthlyProseIssue(value,f){
  }
  return '';
 }
-function validateMonthly(raw,facts,{allowPartial=false}={}){
+function validateMonthly(raw,facts,{allowPartial=false,locked=false}={}){
  let parsed;try{parsed=typeof raw==='string'?JSON.parse(raw):raw;}catch{return null;}
  if(!parsed||!Array.isArray(parsed.months)||parsed.months.length!==facts.length||(!allowPartial&&facts.length!==12)||facts.length<1||facts.length>12)return null;
  const already=new Set(),seenBody=new Set(),results=[];
@@ -78,7 +79,7 @@ function validateMonthly(raw,facts,{allowPartial=false}={}){
   for(const k of BODY_FIELDS){
    const value=typeof v[k]==='string'?v[k].trim():'';
    // The server carries exact characters/dates; avoid conflicting model labels and fixed predictions.
-   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|무조건|반드시\s*(?:성공|부자|돈을 벌)|확정적으로|맞아요|그렇죠|직접 해금 확정/u.test(value)||seenBody.has(value)||monthlyProseIssue(value,f))return null;
+   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|무조건|반드시\s*(?:성공|부자|돈을 벌)|확정적으로|맞아요|그렇죠|직접 해금 확정/u.test(value)||seenBody.has(value)||monthlyProseIssue(value,f)||(locked&&proseIssue(value,{min:24,max:650})))return null;
    seenBody.add(value);prose[k]=value;
   }
   already.add(f.id);results.push({...f,source:source.label,weapon:weapon?weapon.label:'직접 연결 근거 부족 · 외부 월운과 준비 조건 중심',...prose});
@@ -125,17 +126,17 @@ function monthStemRelation(day,month){
  if((b+2)%5===a)return '월간('+els[b]+')이 일간('+els[a]+')을 극함';
  return '';
 }
-async function generateMonthly({client,facts,guidance,natalContext,allowPartial=false,retryHint=""}){
+async function generateMonthly({client,facts,guidance,natalContext,allowPartial=false,retryHint="",locked=false}){
  const contract=monthContract(facts);
  const body={model:'gpt-4.1-mini',temperature:0.35,max_tokens:allowPartial?4500:10000,response_format:contract.responseFormat,messages:[
   {role:'system',content:'SAJUWAR 명리 상담가. 원국은 전장, 지장간은 개인의 무기, 대운은 발휘 조건, 세운·월운은 행동 타이밍. 실제 계산 자료의 오행·월령·통근·십성·합충을 근거로, 개인의 현실 선택을 구체화한다. 성과 확정, 가상 생애 사건, 의료 진단, 투자 지시, 공포 금지. '+guidance},
   {role:'system',content:'출력 형식과 사실 규칙은 다른 문체 지침보다 우선한다. 각 월 객체 키 및 선택 코드는 JSON 스키마의 열거값만 사용할 수 있다. 설명은 한국어로만 쓰고 한자나 연도/간지 표기를 반복하지 않는다. 서버가 주는 정확한 근거를 따르고, 합충형파나 생극 관계를 새로 주장하지 않는다. 근거가 부족하면 조건부로 설명한다.'},
-  {role:'user',content:facts.length+'개 월 키가 고정된 JSON 객체를 작성한다. 매 월 source_id는 그 월의 S번호만, weapon_id는 그 월의 W번호 또는 none만 선택한다. analysis는 선택된 근거의 현실 의미, weapon_explanation은 발휘의 조건, opportunity는 재물·직업·관계 중 구체적인 기회, caution은 제약과 조절, action은 실제 검증 가능한 행동과 완료 기준으로 서로 다르게 작성한다. 정확한 간지와 십성, 절입 시각, 원국 관계는 서버가 이미 표시한다. 본문에서는 한자·간지·연도를 반복하거나 새로운 합충·파·해 생극 관계를 단정하지 말고 선택한 근거의 작용을 생활 언어로 설명한다. 단순 동일 글자만으로 무기 발동을 확정하지 않는다. 각 항목 공백 제외 24자 이상, 650자 이하. 출생시간 미상은 시주·대운 제외.\n'+retryHint+'\n[원국 자료]\n'+koreanOnly(natalContext)+'\n[검증 월운 자료]\n'+JSON.stringify(contract.input)}
+  {role:'user',content:facts.length+'개 월 키가 고정된 JSON 객체를 작성한다. 매 월 source_id는 그 월의 S번호만, weapon_id는 그 월의 W번호 또는 none만 선택한다. analysis는 선택된 근거의 현실 의미, weapon_explanation은 발휘의 조건, opportunity는 재물·직업·관계 중 구체적인 기회, caution은 제약과 조절, action은 실제 검증 가능한 행동과 완료 기준으로 서로 다르게 작성한다. 정확한 간지와 십성, 절입 시각, 원국 관계는 서버가 이미 표시한다. 본문에서는 한자·간지·연도를 반복하거나 새로운 합충·파·해 생극 관계를 단정하지 말고 선택한 근거의 작용을 생활 언어로 설명한다. 단순 동일 글자만으로 무기 발동을 확정하지 않는다. 각 항목 공백 제외 24자 이상, 650자 이하. 출생시간 미상은 시주·대운 제외.\n'+(locked?'각 항목에 서버 고정 근거를 반복하지 말고 명리 전문 용어, 천간·지지·십성·오행의 합충·생극 계산 자체를 쓰지 않는다. 근거의 현실적인 작용, 생활 속 조건, 선택과 행동만 설명한다.\n':'')+retryHint+'\n[원국 자료]\n'+koreanOnly(natalContext)+'\n[검증 월운 자료]\n'+JSON.stringify(contract.input)}
  ]};
  const completion=await client.chat.completions.create(body,{timeout:120000,maxRetries:0});
  const choice=completion.choices?.[0];
  if(!choice||choice.finish_reason!=='stop')throw Error('월별 분석 응답 미완료');
- const months=decodeMonthlyContract(choice.message?.content,facts,{allowPartial});
+ const months=decodeMonthlyContract(choice.message?.content,facts,{allowPartial,locked});
  if(!months)throw Error('월별 분석 필수 내용 검수 실패');
  return months;
 }
