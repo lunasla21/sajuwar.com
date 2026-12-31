@@ -102,7 +102,7 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
   let last;
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true});
+    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true,retryHint:attempt?"이전 월별 응답이 필수 근거·한글 설명 검수를 통과하지 못했습니다. 이 그룹의 모든 월에 대해 확정 S/W 선택과 서로 다른 충분한 설명을 다시 작성하세요.":""});
     for(const m of months)for(const f of ['analysis','weapon_explanation','opportunity','caution','action'])m[f]=sanitize(m[f]);
     const verified=verifiedCheckpointMonths(months,facts);if(!verified)throw Error('월별 검수 실패');
     save(key,verified);return verified;
