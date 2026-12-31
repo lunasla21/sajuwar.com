@@ -79,7 +79,7 @@ function validateMonthly(raw,facts,{allowPartial=false,locked=false}={}){
   for(const k of BODY_FIELDS){
    const value=typeof v[k]==='string'?v[k].trim():'';
    // The server carries exact characters/dates; avoid conflicting model labels and fixed predictions.
-   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|무조건|반드시\s*(?:성공|부자|돈을 벌)|확정적으로|맞아요|그렇죠|직접 해금 확정/u.test(value)||seenBody.has(value)||monthlyProseIssue(value,f)||(locked&&proseIssue(value,{min:24,max:650})))return null;
+   if(value.replace(/\s/g,'').length<24||value.length>650||/\p{Script=Han}|\b20\d{2}\b|반드시\s*(?:성공|부자|돈을 벌)|맞아요|그렇죠|직접 해금 확정/u.test(value)||(!locked&&/무조건|확정적으로/.test(value))||seenBody.has(value)||monthlyProseIssue(value,f)||(locked&&proseIssue(value,{min:24,max:650})))return null;
    seenBody.add(value);prose[k]=value;
   }
   already.add(f.id);results.push({...f,source:source.label,weapon:weapon?weapon.label:'직접 연결 근거 부족 · 외부 월운과 준비 조건 중심',...prose});

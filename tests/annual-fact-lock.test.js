@@ -74,3 +74,11 @@ test('stem and branch words are not matched inside ordinary Korean verbs and nou
  assert.ok(f.proseIssue('임진 일은 실제 인생의 특정 사건을 단정한다는 잘못된 설명입니다. '.repeat(3)));
  assert.ok(f.proseIssue('정해 지지 관계를 새로 주장하는 문구는 허용하지 않는다. '.repeat(3)));
 });
+
+test('nonfatalistic caution is accepted but unconditional positive guarantees stay blocked',()=>{
+ const s='요구가 엄격한 자리를 무조건 피하거나 모든 일을 무조건 떠안는 것이 아니라, 내가 책임질 범위를 정하고 결과가 나아지는지 검토합니다.';
+ assert.equal(f.proseIssue(s),'');
+ assert.equal(f.proseIssue('연간 계획을 먼저 정리하고 월간 예산과 일정을 맞춰 본다. 무엇을 줄일지 정해지지 않았다면 조건을 확인한다.'),'');
+ assert.ok(f.proseIssue('무조건 성공할 것입니다. 이 기회를 놓칠 수 없으므로 지금 바로 시작해야 합니다. '.repeat(3)));
+ assert.ok(f.proseIssue('확정적으로 합격한다는 결과를 보장한다고 주장하는 문장입니다. '.repeat(3)));
+});
