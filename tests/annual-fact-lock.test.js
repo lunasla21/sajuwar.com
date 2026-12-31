@@ -58,3 +58,11 @@ test('annual web layout presents exact fact anchors separately and preserves the
  assert.ok(html.includes('확정 근거 01'));
  assert.equal(report.lockedChapterHTML(parsed,{analysis_revision:'old',product_id:'premium_ai_report'}),null);
 });
+
+test('ordinary Korean verb endings do not trigger chart-term false positives',()=>{
+ const prose='다음 조건이 나아지지 않는다면 기존 업무를 계속 맡을지, 범위를 줄일지 정합니다. 필요할 때는 무엇을 줄일지 먼저 살핀다.';
+ assert.equal(f.proseIssue(prose),'');
+ assert.ok(f.proseIssue('원국의 지지는 계산한 관계를 설명할 때 사용하는 용어입니다. '.repeat(5)));
+ assert.ok(f.proseIssue('원국일지는 배우자 관계의 근거라고 판단합니다. '.repeat(5)));
+ assert.ok(f.proseIssue('시주와 일지의 관계를 바탕으로 명리 근거를 해석합니다. '.repeat(5)));
+});
