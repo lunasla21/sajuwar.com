@@ -52,7 +52,7 @@ test('annual web layout presents exact fact anchors separately and preserves the
  const report=require('../battlefield-report'),p=f.planChapter(f.buildFacts(ctx),1),v=f.validate(response(p),p);
  assert.equal(v.issue,'');
  const parsed=report.parseReport('1. 검증 장\n'+v.body).chapters[0];
- const html=report.lockedChapterHTML(parsed,{analysis_revision:'annual-fact-locked-v3',product_id:'premium_ai_report'});
+ const html=report.lockedChapterHTML(parsed,{analysis_revision:'annual-fact-sol-v4',product_id:'premium_ai_report'});
  assert.equal((html.match(/class="annual-fact-anchor"/g)||[]).length,6);
  assert.equal((html.match(/<p(?:>| )/g)||[]).length,30);
  assert.ok(html.includes('확정 근거 01'));

@@ -16,12 +16,12 @@ global.fetch=async(input,init)=>{
   let result;
   if(kind==='annual_fact_locked_chapter'){
    const n=Number(prompt.split('[이번 장]\n').at(-1).match(/^\d+/)[0]);
-   calls.push({type:'chapter',n,prompt});
+   calls.push({type:'chapter',n,prompt,model:req.model,effort:req.reasoning_effort,max:req.max_completion_tokens});
    if(gatePromise){const promise=gatePromise;gatePromise=null;await promise;}
    result=JSON.stringify(bodyFor(n,prompt));
   }else if(kind==='annual_monthly_verified'){
    const fact=JSON.parse(prompt.split('[검증 월운 자료]\n')[1]);const ids=fact.map(v=>v.id);
-   calls.push({type:'months',ids,prompt});
+   calls.push({type:'months',ids,prompt,model:req.model,effort:req.reasoning_effort,max:req.max_completion_tokens});
    result=JSON.stringify({months:Object.fromEntries(fact.filter(m=>m.id!==failMonth).map(m=>[m.id,{source_id:m.sources[0].id,weapon_id:m.weapons[0]?.id||'none',...Object.fromEntries(fields.map((k,j)=>[k,'검증 '+m.id+'번째 월 '+(j+1)+'번째 항목으로 월마다 실제 근거와 행동을 구분하여 충분한 길이로 작성한 모의 문장입니다.']))}]))});
   }else{calls.push({type:'legacy',prompt});result=mockBase;}
   return new Response(JSON.stringify({id:'mock',object:'chat.completion',created:0,model:'gpt-4.1-mini',choices:[{index:0,finish_reason:'stop',message:{role:'assistant',content:result}}]}),{status:200,headers:{'content-type':'application/json'}});
@@ -48,7 +48,7 @@ test('async annual 13 chapters + 12 months, idempotence, interrupted chapter/gro
  gatePromise=new Promise(r=>gate=r);
  const first=await start(fresh,profile);assert.equal(first.status,202);assert.equal((await first.json()).total,25);
  const duplicate=await start(fresh,profile);assert.equal(duplicate.status,202);assert.equal((await duplicate.json()).state,'running');gate();
- const done=await wait(fresh);assert.equal(done.state,'done');assert.equal(done.completed,25);assert.equal(calls.filter(c=>c.type==='chapter').length,13);assert.equal(calls.filter(c=>c.type==='months').length,3);
+ const done=await wait(fresh);assert.equal(done.state,'done');assert.equal(done.completed,25);assert.equal(calls.filter(c=>c.type==='chapter').length,13);assert.equal(calls.filter(c=>c.type==='months').length,3);assert.ok(calls.every(c=>c.model==='gpt-6.2-sol'&&c.effort==='medium'&&c.max===(c.type==='chapter'?8000:6000)));
  const result=orders.getReportCache({user_id:user.user.id,product_id:'premium_ai_report',order_id:fresh.id}).response;
  assert.equal(result.analysis_revision,deep.REVISION);assert.equal(result.verified_chapter_count,13);assert.equal((result.result.match(/\[판단 근거\]/g)||[]).length,78);assert.equal(result.campaign_year,2027);assert.equal(result.annual_monthly.months.length,12);assert.match(result.result,/14\. 2027년 12개월 월별 전선 전략/);assert.equal(result.annual_monthly.months[0].ganji,'壬寅');assert.equal(result.annual_monthly.months.at(-1).endKst,'2028-02-04 16:31');
  assert.match(calls[0].prompt,/2027년 丁未/);assert.equal((await runDirect(fresh,profile)).analysis_revision,deep.REVISION);assert.equal(calls.length,16);

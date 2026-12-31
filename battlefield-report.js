@@ -131,7 +131,7 @@
     });
   }
   function lockedChapterHTML(chapter,data){
-    if(data.analysis_revision!=='annual-fact-locked-v3'||data.product_id!=='premium_ai_report'||Number(chapter.number)>13)return null;
+    if(data.analysis_revision!=='annual-fact-sol-v4'||data.product_id!=='premium_ai_report'||Number(chapter.number)>13)return null;
     const groups=chapter.lines.join('\n').split(/\n\s*\n/).filter(x=>x.trim());
     if(groups.length!==6||groups.some(x=>!x.startsWith('[판단 근거] ')))return null;
     return groups.map((group,i)=>{const lines=group.split('\n').filter(Boolean);return '<div class="annual-fact-block"><p class="annual-fact-anchor"><b>확정 근거 '+String(i+1).padStart(2,'0')+'</b><br>'+escape(lines.shift().slice('[판단 근거] '.length))+'</p>'+lines.map(line=>'<p>'+escape(line)+'</p>').join('')+'</div>';}).join('');

@@ -1,7 +1,7 @@
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
 const annual=require('./annual_monthly');
 const lock=require('./annual_fact_lock');
-const REVISION='annual-fact-locked-v3';
+const REVISION='annual-fact-sol-v4';
 const TOTAL=25;
 const MIN_CHARS=2000;
 const chapters=[
@@ -107,11 +107,22 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
  function save(key,value){cp.parts[key]=value;if(persist)persist(cp);onProgress(countParts(cp));}
  const verifiedFacts=lock.buildFacts(ctx);
  const system=[
- '너는 SAJUWAR의 유료 연간 전선 전략서 전문 상담가다. 원국은 타고난 전장, 지장간은 가능성의 아이템, 대운은 발휘를 준비시키는 스위치, 세운은 행동할 타이밍이다. 사람은 도전하고 움직이며 선택할 때 기회를 활용할 수 있다.',
- '서버에서 각 소주제의 정확한 명리 근거를 이미 고정했고 독자에게 그대로 표시한다. 모델은 그 근거를 해석하는 역할만 한다. 명식, 간지, 십성, 월령, 오행의 생극, 합충, 실제 교운일 등 명리 계산 사실을 본문에서 다시 말하거나 번역해서 주장하지 않는다. 생활 언어로 근거가 시사하는 가능성과 조건, 맞춤 행동을 설명한다.',
- '건강 진단, 투자 매매 지시, 성과 보장, 공포 표현, 고객이 겪지 않은 사건 단정, 내부 자료명과 사례 출력 금지. 다른 장과 중복하지 말고 제시된 주제의 현실적 선택에 집중한다. 출생시간 미상인 경우 시주와 대운 해석 금지.',
- '각 슬롯의 JSON 키는 고정. 해석 200자 내외, 성립의 조건 100자 내외, 실행 계획 130자 내외, 주의와 대안 100자 내외. 공백 제외 100/55/70/45자 이상, 6개 슬롯 합계 공백 제외 최소 1800자. 구체적 생활·업무 사례와 반대 조건, 선택 기준, 실행의 완료를 실제로 측정할 방법을 포함한다. 제목, 번호, 한자 및 명리 전문 용어를 쓰지 않는다.'
+ '당신은 사주전쟁관의 프리미엄 전략서 편집자다. 명리학적 계산은 서버가 완료했다. 제공된 근거에 대한 구체적인 생활 해석 및 선택의 전략만 집필하라. 계산 근거의 재진술은 서버가 대신한다.',
+ '저자의 세계관: 원국은 타고난 환경과 힘의 판도, 타고난 잠재력은 숨은 아이템, 장기 변화는 스위치, 올해와 월별 변화는 실행 타이밍이다. 불리한 구조에도 가치와 쓰임이 있다. 동일한 글자가 있다는 이유만으로 발동이나 성공을 보장하지 않는다. 어떤 자원이 효과를 내는지 실제 상황, 준비, 행동의 전후 조건을 구분하라.',
+ '반드시 한글 일상 언어만 사용. 한자, 간지 명칭, 정확한 연도, 십성 명칭, 천간·지지·지장간·월령·오행 및 생극합충 계산 표현을 답변에 쓰지 마라. 예를 들어 "정관이 일간을 극한다" 대신 "외부에서 요구받는 책임이나 기준이 커질 때 이를 신뢰와 전문성으로 전환할 기회가 있다"처럼 현실의 작용을 설명하라. 실제 연애, 직업, 자산, 사건을 지어내지 않고 조건부 상황으로 기술한다.',
+ '각 블록은 지정된 근거와 초점에 붙는 설명이다. 서로 다른 6개 블록이 유기적으로 이어져 올해의 흐름과 실행 전략을 이룬다. 다른 근거도 맥락으로 활용하되 제공되지 않은 명리 근거를 만들지 않는다. 성격표, 누구에게나 맞는 상투적 조언, 반복, 공포, 성과 보장, 의료 진단 및 투자 지시 금지.',
+ '길이는 글자 수 공백 제외 기준으로 지켜라. interpretation은 220~260자, condition은 110~150자, action은 150~180자, caution은 100~130자를 목표로 한다. 각 필드는 단일 문단이며 서로 다른 구체적인 상황·조건·완료 기준을 충분히 설명한다. 절대 축약하지 마라. 최소 전체 1800자 이상, 목표 3000자 이상. 출력에는 JSON 필드 값만 쓴다.'
  ].join('\n');
+ const compact=verifiedFacts.filter(x=>['season','day','root','cycle','annual','annual-direction','elements','domain-wealth','domain-work','domain-expression','domain-support','domain-peers'].includes(x.id)||x.id.startsWith('annual-')||x.id.startsWith('match-')).map(x=>x.label);
+ const safeRules=Array.isArray(common?.jjussam_method)?common.jjussam_method:[];
+ const chosenIds=[
+  [],['JJ-DAY-0001','JJ-POS-0001'],['JJ-DAY-0001','JJ-CONTEXT-0001'],['JJ-DAY-0001','JJ-EVENT-0001'],
+  ['JJ-POS-0001','JJ-EVENT-0001'],['JJ-TIMELINE-0001','JJ-BUSINESS-0001'],['JJ-TIMELINE-0001','JJ-EVENT-0001'],
+  ['JJ-WEALTH-0003','JJ-TG-0002','JJ-WEALTH-0002'],['JJ-CAREER-0001','JJ-CAREER-0002','JJ-BUSINESS-0001'],
+  ['JJ-REL-0001','JJ-REL-0003'],['JJ-HEALTH-0001','JJ-SAFETY-0001'],['JJ-METHOD-0001','JJ-EVENT-0001'],
+  ['JJ-METHOD-0001','JJ-TIMELINE-0001']
+ ];
+ function hints(n){return safeRules.filter(r=>chosenIds[n-1]?.includes(r.rule_id)).map(r=>String(r.then||'').slice(0,250)).filter(Boolean).join('\n');}
  async function write(spec,extra=''){
   const key='chapter-'+spec.n,saved=cp.parts[key],plan=lock.planChapter(verifiedFacts,spec.n);
   const accept=raw=>{const v=lock.validate(raw,plan,sanitize);if(!v.issue&&v.texts.some(p=>paragraphs.has(p)))return {issue:'다른 장과 해석 중복'};return v;};
@@ -122,7 +133,9 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
   let feedback='';
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:lock.contract(plan),messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n'+extra+'\n'+feedback+'\n[고정 근거 슬롯]\n'+JSON.stringify(plan)}]},{timeout:120000,maxRetries:0});
+    const chapterIntro=spec.n===1?'첫 장: 전체 총평. 올해의 핵심 도전, 원래 가진 자원, 드러나는 기회와 갈등, 어떻게 준비하고 어떤 선택을 검증할지 제시하라.':spec.title+'\n'+spec.instruction;
+    const prompt=chapterIntro+'\n[이번 장]\n'+spec.n+'\n아래 자료는 네가 읽기 위한 근거이며 출력에는 전문 용어를 옮기지 않는다. '+(ctx.timeUnknown?'출생시간 미상: 시주와 대운에 대한 해석 제외.':'')+'\n[확정 판단 자료]\n'+JSON.stringify(compact)+'\n'+(hints(spec.n)?'[저자의 해석 방향 참고 · 직접 인용하거나 명리 계산 문구로 옮기지 않는다]\n'+hints(spec.n)+'\n':'')+extra+'\n'+feedback+'\n[고정 근거 슬롯]\n'+JSON.stringify(plan);
+    const response=await client.chat.completions.create({model:'gpt-6.2-sol',reasoning_effort:'medium',max_completion_tokens:8000,response_format:lock.contract(plan),messages:[{role:'system',content:system},{role:'user',content:prompt}]},{timeout:180000,maxRetries:0});
     const choice=response.choices?.[0];if(choice?.finish_reason!=='stop'){feedback='이전 출력 미완료. 모든 슬롯을 다시 작성한다.';continue;}
     const v=accept(choice.message?.content);
     if(v.issue){feedback='이전 검수 실패: '+v.issue+'. 모든 슬롯의 정확한 생활 해석과 분량을 충족시킨다.';continue;}
@@ -146,7 +159,7 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
   let last;
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true,locked:true,retryHint:attempt?"이전 월별 응답이 필수 근거·한글 설명 검수를 통과하지 못했습니다. 이 그룹의 모든 월에 대해 확정 S/W 선택과 서로 다른 충분한 설명을 다시 작성하세요.":""});
+    const months=await annual.generateMonthly({client,facts,guidance:'서버 확정 근거와 저자의 판단 방법만 사용한다. 이벤트 여부를 확정하지 않고 실제 준비와 실행 조건을 구분하며, 재물은 수익과 비용 및 현금 흐름, 관계는 소통과 역할 분담을 검토한다.',natalContext:JSON.stringify(compact),allowPartial:true,locked:true,retryHint:attempt?"이전 월별 응답이 필수 근거·한글 설명 검수를 통과하지 못했습니다. 이 그룹의 모든 월에 대해 확정 S/W 선택과 서로 다른 충분한 설명을 다시 작성하세요.":""});
     for(const m of months)for(const f of ['analysis','weapon_explanation','opportunity','caution','action'])m[f]=sanitize(m[f]);
     const verified=verifiedCheckpointMonths(months,facts);if(!verified)throw Error('월별 검수 실패');
     save(key,verified);return verified;

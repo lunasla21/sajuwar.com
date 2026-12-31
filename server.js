@@ -1199,21 +1199,11 @@ async function handleAnalyze(req, res) {
       }
       const monthlyFacts=annualMonthly.buildMonthlyFacts({year:campaignYear,pillars,daewoon,annual:sewoon.list[0],timeUnknown,hiddenStems,getTenGod});
       const ctx={year:campaignYear,pillars,daewoon:timeUnknown?null:daewoon,timeUnknown,hiddenStems,getTenGod,annualGanji:sewoon.list[0].ganji};
-      const exactCycles=timeUnknown?[]:daewoon.list.filter(d=>campaignYear>=d.startYear&&campaignYear<=d.endYear);
-      const custom=String(process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE||"").trim();
-      const guidance=[getPrivateRulesGuidance(),getReconstructedReadingGuidance(),custom?"[비공개 전문 관법: 판단 원칙만 적용, 원문 및 출처 금지]\n"+custom:null].filter(Boolean).join("\n");
-      const common=[
-        "대상은 "+campaignYear+"년 "+sewoon.list[0].ganji+" 연간 전선 전략서다. 다른 연도 간지를 추측하지 않는다.",
-        "원국 확정 자료: "+JSON.stringify({pillars:timeUnknown?{year:pillars.year,month:pillars.month,day:pillars.day}:pillars,gender:genderLabel,calendar:calendarLabel,timeUnknown}),
-        "서버 확정 십성 및 생극표: "+Object.keys(stemPolarity).map(stem=>stem+"="+getTenGod(pillars.day[0],stem)+" ("+annualMonthly.monthStemRelation(pillars.day[0],stem).replace(/월간/g,"대상 천간")+")").join(" / "),
-        "확정 대상 세운: "+JSON.stringify(sewoon.list[0]),
-        "대상 연도 대운 후보: "+(timeUnknown?"출생시간 미상: 시주와 대운 판단 제외":JSON.stringify(exactCycles)),
-        "교운일은 제공되지 않았다. 실제 구간 밖의 대운이나 사건을 확정하지 않는다.",
-        guidance,annualDeep.buildAnnualRuleContext(aiBrainContext.sections),
-        "위 예시와 내부 자료는 판단 원칙만 적용하고 개인정보, 사례, 문장을 복제하지 않는다. 실제 원국과 확정 대상 세운의 해석 우선."
-      ].filter(Boolean).join("\n");
+      // Only the curated author principles are supplied to prose generation. Exact selected
+      // chart facts come from annual_fact_lock; raw legacy prompts/case texts are excluded.
+      const common={jjussam_method:aiBrainContext.sections?.jjussam_method||[]};
       try{
-        const result=await annualDeep.generateDeepAnnual({client,year:campaignYear,ctx,common,monthlyFacts,monthlyGuidance:guidance,natalContext:freeAnalysisEvidence+"\n"+(timeUnknown?"출생시간 미상: 시주와 대운 제외":"대운 교운일 미확정, 실제 후보만 사용."),
+        const result=await annualDeep.generateDeepAnnual({client,year:campaignYear,ctx,common,monthlyFacts,
           checkpoint,persist:checkpoint?cp=>annualCheckpointStore.save(cp):null,onProgress:n=>{if(req.annualJob)req.annualJob.completed=n;},sanitize:sanitizeCustomerFacingAttribution});
         const response={...result,access_level:paidReport?"paid":"developer",product_id:paidProductId,campaign_year:campaignYear,pillars,daewoon,sewoon,dailyLuck,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion,analysisEvidence:freeAnalysisEvidence,calculator_version:"manseryeok-2.0.0"};
         if(paidReport&&paidUser){
