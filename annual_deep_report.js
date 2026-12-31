@@ -52,9 +52,32 @@ function createCheckpointStore(dataDir){
  return {load,save,clear};
 }
 function countParts(cp){let n=0;for(let i=1;i<=13;i++)if(typeof cp?.parts['chapter-'+i]==='string')n++;for(let i=0;i<3;i++)if(Array.isArray(cp?.parts['months-'+i]))n+=cp.parts['months-'+i].length;return Math.min(TOTAL,n);}
+function specificNarrativeIssue(body,ctx){
+ const pillars=ctx.pillars||{},names={년:'year',연:'year',월:'month',일:'day',시:'hour'};
+ const stems='甲乙丙丁戊己庚辛壬癸',branches='子丑寅卯辰巳午未申酉戌亥';
+ // Exact positional labels use a single stem or branch, never a two-character pillar.
+ for(const m of body.matchAll(/(년|연|월|일|시)(간|지)\s*(?:은|는|이|가|[:：])?\s*([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])/g))return '천간·지지와 간지 위치 혼동';
+ for(const m of body.matchAll(/(년|연|월|일|시)(간|지)\s*(?:은|는|이|가|[:：])?\s*([甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥])/g)){
+  const g=pillars[names[m[1]]],i=m[2]==='간'?0:1;
+  if(g&&m[3]!==g[i])return '원국 천간·지지 위치 불일치';
+ }
+ const birthMonth=pillars.month?.[1];
+ for(const m of body.matchAll(/([子丑寅卯辰巳午未申酉戌亥])월(?:\s*\([^)]{0,12}\))?\s*(?:에\s*(?:태어|출생)|출생)/g)){
+  if(birthMonth&&m[1]!==birthMonth)return '출생 월령 불일치';
+ }
+ for(const m of body.matchAll(/([甲乙丙丁戊己庚辛壬癸])\s*[목화토금수木火土金水]?(?:는|은)\s*(?:원국의\s*)?(?:일간\s*)?([甲乙丙丁戊己庚辛壬癸])\s*[목화토금수木火土金水]?(?:이|가)\s*(생|극)하는/g)){
+  const target=Math.floor(stems.indexOf(m[1])/2),source=Math.floor(stems.indexOf(m[2])/2);
+  if((source+(m[3]==='생'?1:2))%5!==target)return '천간 생극 주체·대상 반전';
+ }
+ if(/천간\s*합\s*\(\s*(?:同간|동간|동일\s*천간)/.test(body))return '동일 천간을 합으로 오인';
+ return '';
+}
 function chapterIssue(body,spec,ctx){
  if(typeof body!=='string'||body.trim()==='')return '본문 없음';
- if(body.replace(/\s/g,'').length<spec.min)return '공백 제외 최소 '+spec.min+'자 미달 ('+body.replace(/\s/g,'').length+'자)';
+ const factual=specificNarrativeIssue(body,ctx)||annual.annualNarrativeIssue(body,ctx);
+ const length=body.replace(/\s/g,'').length;
+ if(factual)return factual+(length<spec.min?' 및 공백 제외 최소 '+spec.min+'자 미달 ('+length+'자)':'');
+ if(length<spec.min)return '공백 제외 최소 '+spec.min+'자 미달 ('+length+'자)';
  if(body.length>12000)return '본문 범위 초과';
  const lines=body.split(/\n+/).map(s=>s.trim()).filter(s=>s.replace(/\s/g,'').length>=70);
  if(lines.length<4)return '충분히 구분된 분석 문단 부족';
@@ -63,7 +86,7 @@ function chapterIssue(body,spec,ctx){
  if(referenced.length<2||!/원국|일간|월령|지장간|대운|세운|십성|오행/.test(body))return '실제 원국 명리 근거 설명 부족';
  if(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\d{1,2}[.)、]\s*\S/m.test(body))return '장 제목 또는 번호 목록 반복';
  if(/맞아요|맞아\s*[,，.!]|그렇죠|무조건\s*(?:성공|부자|돈)|반드시\s*(?:성공|부자|돈을 벌|합격)|확정적으로\s*(?:결혼|성공|발생)/.test(body))return '금지 표현';
- return annual.annualNarrativeIssue(body,ctx);
+ return '';
 }
 function longParagraphs(body){return body.split(/\n\s*\n/).map(p=>p.replace(/\s/g,'')).filter(p=>p.length>=120);}
 function verifiedCheckpointMonths(raw,facts){
@@ -95,7 +118,7 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
   let feedback='';
   for(let attempt=0;attempt<2;attempt++){
    try{
-    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:responseFormat,messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n공백 제외 최소 '+spec.min+'자, 목표 2300~2800자. 5개 이상의 충분한 문단을 빈 줄로 구분하고, 제공된 실제 원국의 한자 글자와 그 위치·십성·조건을 2개 이상 명시해 현실 행동과 연결한다. 제목 없이 body만 작성한다.\n'+extra+'\n'+feedback}]},{timeout:120000,maxRetries:0});
+    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:responseFormat,messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n공백 제외 최소 '+spec.min+'자. 목표 공백 제외 2700~3200자. 정확히 9개 문단을 빈 줄로 구분하고 문단마다 공백 제외 300자 이상을 작성하라. 각 문단은 서로 다른 근거·해석·조건·현실 행동을 다룬다. 번호·제목은 금지. 제공된 실제 원국 한자 두 글자 이상과 위치·십성·조건을 설명하되, 월령은 월주 '+ctx.pillars.month+'의 월지 '+ctx.pillars.month[1]+'에서만 판단하고 일지와 혼동하지 않는다. 천간·지지 표기는 반드시 한 글자로 한다. 동일한 천간 두 개는 천간합이 아니다. 생극 관계를 말할 때 주체와 대상을 반드시 서버 확정표와 일치시킨다. 제목 없이 body만 작성한다.\n'+extra+'\n'+feedback}]},{timeout:120000,maxRetries:0});
     const choice=response.choices?.[0];if(choice?.finish_reason!=='stop'){feedback='이전 출력 미완료. 장 전체를 다시 작성한다.';continue;}
     const body=sanitize(String(JSON.parse(choice.message.content).body||'').trim());
     const long=longParagraphs(body);const issue=chapterIssue(body,spec,ctx)||(long.some(p=>paragraphs.has(p))||new Set(long).size!==long.length?'장 문단 반복':'');
@@ -138,4 +161,4 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
  }
  return {...annual.appendMonthlyReport(base,verified,year),analysis_revision:REVISION,verified_chapter_count:13};
 }
-module.exports={REVISION,TOTAL,MIN_CHARS,chapters,responseFormat,buildAnnualRuleContext,createCheckpointStore,countParts,chapterIssue,generateDeepAnnual,verifiedCheckpointMonths};
+module.exports={specificNarrativeIssue,REVISION,TOTAL,MIN_CHARS,chapters,responseFormat,buildAnnualRuleContext,createCheckpointStore,countParts,chapterIssue,generateDeepAnnual,verifiedCheckpointMonths};

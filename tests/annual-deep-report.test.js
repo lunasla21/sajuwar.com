@@ -31,3 +31,14 @@ test('compact chapter context retains actual judgment rules instead of repeating
  const t=deep.buildAnnualRuleContext({jjussam_method:[{rule_id:'a',if:'월령 우선',then:'조건 판단',source:'PRIVATE_SOURCE'}],master_rules:[{rule_id:'a',if:'중복'},{rule_id:'b',if:'계절 기준',then:'통근 검토'}],decision_priority:[{reason:'실제 글자 우선'}],golden_dataset:[{content:'RAW_CASE_SECRET'}],consultation_strategy:'현실 선택과 명리 연결',action_strategy:'완료 기준'});
  assert.match(t,/월령 우선|조건 판단/);assert.match(t,/통근 검토/);assert.match(t,/완료 기준/);assert.doesNotMatch(t,/RAW_CASE_SECRET|PRIVATE_SOURCE|중복/);
 });
+
+test('actual-generation errors are rejected even if expanded past length requirement',()=>{
+ const guard=deep.specificNarrativeIssue;
+ assert.match(guard('일간 庚금은 겨울에서 초봄 사이에 해당하는 辰월에 태어났으며',ctx),/월령/);
+ assert.match(guard('원국의 일간 庚금은 겨울 초입의 辰월(庚辰) 출생으로',ctx),/월령/);
+ assert.match(guard('특히 월간 丁丑은 지장간에 己를 품는다',ctx),/위치/);
+ assert.match(guard('丁화는 일간 庚금이 극하는 오행이다',ctx),/반전/);
+ assert.match(guard('월간 丁화와 세운의 천간 합(同간丁)',ctx),/동일 천간/);
+ assert.equal(guard('월간 丁화는 정관이며 월지 丑은 지장간을 품는다. 庚금은 丁화가 극하는 오행이다.',ctx),'');
+ assert.equal(guard('丑월에 출생한 명식에서 2027년 辰월을 활용한다.',ctx),'');
+});
