@@ -36,7 +36,7 @@
 .pdf-sheet .pillar-glyphs strong{font-size:42px}
 .pdf-sheet .report-intro{padding:10px;color:#e1dbcf}
 </style>
-  <link rel="stylesheet" href="/battlefield-report.css?v=master-art-20261231">
+  <link rel="stylesheet" href="/battlefield-report.css?v=annual-monthly-20261231">
 </head>
 <body>
   <main class="page">
@@ -61,12 +61,12 @@
     <section class="state generating hidden" id="generating"><div class="generate-scene"><img src="assets/report-strategist-female-v1.png" alt="리포트를 생성하는 여성 전략관"><div class="scan"></div><div class="generate-copy"><p class="eyebrow">AI STRATEGY ENGINE · ACTIVE</p><h1>당신의 인생 신호를<br>전략으로 변환합니다.</h1><p class="lead" id="generateStatus">원국 좌표를 연결하는 중입니다.</p><div class="progress"><i id="progressBar"></i></div><div class="progress-text" id="progressText">12%</div></div></div></section>
     <section class="report hidden" id="report">
       <div class="report-cover"><p class="eyebrow" id="reportLevel">STRATEGY REPORT</p><h1 id="reportTitle">나의 전략 리포트</h1><p class="lead">언제든 마이페이지에서 다시 열어볼 수 있습니다.</p><div class="birth-profile"><div><span>이름</span><strong id="metaName">—</strong></div><div><span>생년월일</span><strong id="metaBirth">—</strong></div><div><span>태어난 시간</span><strong id="metaTime">—</strong></div><div><span>달력 · 성별</span><strong id="metaType">—</strong></div></div><p class="profile-help">입력 정보가 다르면 만세력도 달라집니다. 수정이 필요하면 <a href="/support">고객지원</a>으로 요청해주세요.</p></div>
-      <div id="masterUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 구매권한으로 심층 분석과 전용 디자인이 강화된 마스터북을 다시 생성할 수 있습니다. 기존 리포트는 새 리포트 완성 전까지 유지됩니다.</p><button type="button" class="button" id="masterUpgradeButton" style="width:100%">개선판 무료 생성</button></div><div id="birthCorrectionPanel" hidden style="margin:16px 0"><button type="button" id="birthCorrectionButton" class="button" style="width:100%">출생정보 오류 수정 · 무료 재분석</button><p class="profile-help">같은 사람의 잘못 입력된 출생정보를 1회 바로잡을 수 있습니다.</p></div><article class="report-body" id="reportBody"></article>
+      <div id="masterUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 구매권한으로 심층 분석과 전용 디자인이 강화된 마스터북을 다시 생성할 수 있습니다. 기존 리포트는 새 리포트 완성 전까지 유지됩니다.</p><button type="button" class="button" id="masterUpgradeButton" style="width:100%">개선판 무료 생성</button></div><div id="birthCorrectionPanel" hidden style="margin:16px 0"><button type="button" id="birthCorrectionButton" class="button" style="width:100%">출생정보 오류 수정 · 무료 재분석</button><p class="profile-help">같은 사람의 잘못 입력된 출생정보를 1회 바로잡을 수 있습니다.</p></div><div id="annualUpgrade" hidden style="padding:18px;margin:16px 0;border:1px solid #92764d;border-radius:12px;color:#e5c58c"><p>기존 리포트에 12개월 절기별 월운·기회·주의점·행동 전략을 추가할 수 있어요. 기존 본문은 그대로 유지됩니다.</p><button type="button" class="button" id="annualUpgradeButton" style="width:100%">월별 전략 무료 보강</button><p id="annualUpgradeStatus" role="status"></p></div><article class="report-body" id="reportBody"></article>
       <div class="report-actions"><button type="button" id="pdfButton">PDF로 저장</button><a id="myPageLink" href="/mypage.html" target="_self">마이페이지</a></div><p id="pdfStatus" role="status" style="color:#e5c58c;line-height:1.7"></p><a id="pdfLink" hidden style="display:block;text-decoration:underline;padding:12px 0;color:#e5c58c">PDF 파일 열기 / 다운로드</a>
     </section>
   </main>
   <script src="/site-core.js"></script>
-  <script src="/battlefield-report.js?v=master-art-20261231"></script>
+  <script src="/battlefield-report.js?v=annual-monthly-20261231"></script>
   <script>
     const products={
       premium_report:{level:"LEVEL 01 · QUICK REPORT",title:"심층 원국 리포트 · 내 사주 전장 열기"},
@@ -92,7 +92,21 @@
       savedBirthLocation={birthCountry:profile.birthCountry,birthRegion:profile.birthRegion};
     });
     document.getElementById("timeUnknown").addEventListener("change",event=>{document.getElementById("time").disabled=event.target.checked});
-    function renderReport(data,profile){if(data.product_id&&data.product_id!==productId)throw new Error("선택한 상품과 리포트가 일치하지 않습니다.");if(productId==="master_intelligence_report"&&(!/^master-battlebook-v[1234]$/.test(data.report_version||"")||!Array.isArray(data.masterAnnualFacts)||data.masterAnnualFacts.length!==10)){throw new Error("마스터북 전용 분석이 필요합니다.");}currentProfile=profile||{};document.getElementById("birthCorrectionPanel").hidden=productId!=="master_intelligence_report";if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfFile=null;pdfUrl=null;document.getElementById("pdfLink").hidden=true;pdfButton.textContent="PDF로 저장";pdfStatus.textContent="";document.getElementById("masterUpgrade").hidden=!(productId==="master_intelligence_report"&&data.report_version!=="master-battlebook-v3");document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${productId==="premium_ai_report"&&Number.isInteger(data.campaign_year)?data.campaign_year+" ":""}${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,product_id:productId,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
+    function renderReport(data,profile){if(data.product_id&&data.product_id!==productId)throw new Error("선택한 상품과 리포트가 일치하지 않습니다.");if(productId==="master_intelligence_report"&&(!/^master-battlebook-v[1234]$/.test(data.report_version||"")||!Array.isArray(data.masterAnnualFacts)||data.masterAnnualFacts.length!==10)){throw new Error("마스터북 전용 분석이 필요합니다.");}currentProfile=profile||{};document.getElementById("annualUpgrade").hidden=!(productId==="premium_ai_report"&&data.campaign_year>=2027&&data.annual_monthly?.version!=="solar-month-v1");document.getElementById("birthCorrectionPanel").hidden=productId!=="master_intelligence_report";if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfFile=null;pdfUrl=null;document.getElementById("pdfLink").hidden=true;pdfButton.textContent="PDF로 저장";pdfStatus.textContent="";document.getElementById("masterUpgrade").hidden=!(productId==="master_intelligence_report"&&data.report_version!=="master-battlebook-v3");document.getElementById("reportLevel").textContent=products[productId].level;document.getElementById("reportTitle").textContent=`${profile?.name||""}님의 ${productId==="premium_ai_report"&&Number.isInteger(data.campaign_year)?data.campaign_year+" ":""}${products[productId].title}`;document.getElementById("metaName").textContent=profile?.name||"—";document.getElementById("metaBirth").textContent=profile?.calendarType==="lunar"?`${profile.birth} 음력 → ${data.pillars?.solarDate||"—"} 양력`:`${profile?.birth||"—"} 양력`;document.getElementById("metaTime").textContent=profile?.timeUnknown?"시간 미상":profile?.time||"—";document.getElementById("metaType").textContent=profile?.gender==="male"?"남성":"여성";window.SajuBattleReport.render(document.getElementById("reportBody"),{...data,product_id:productId,result:String(data.result||"").replace(/^[ \t]*-{3,}[ \t]*$/gm,"").replace(/([“"‘\x27])(?:맞아요|맞아)[,.!?~…\s]+/g,"$1")},profile||{});show("report")}
+
+    document.getElementById("annualUpgradeButton").addEventListener("click",async()=>{
+      if(productId!=="premium_ai_report"||!currentProfile?.birth)return;
+      const button=document.getElementById("annualUpgradeButton"),status=document.getElementById("annualUpgradeStatus");
+      if(button.disabled)return;
+      button.disabled=true;status.textContent="12개 절기별 월운을 분석·검수하고 있습니다. 기존 리포트는 그대로 유지됩니다.";
+      try{
+        const response=await fetch("/analyze",{method:"POST",headers:headers(),body:JSON.stringify({...currentProfile,order_id:orderId||undefined,paidReport:true,product_id:productId})});
+        const data=await response.json();
+        if(!response.ok||data.annual_monthly?.months?.length!==12)throw Error(data.result||"월별 전략을 완료하지 못했습니다.");
+        renderReport(data,currentProfile);status.textContent="";
+      }catch(e){status.textContent=e.message||"추가 결제 없이 다시 시도할 수 있습니다.";}
+      finally{button.disabled=false;}
+    });
 
     function applyMasterTheme(){
       if(productId!=="master_intelligence_report")return;

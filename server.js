@@ -9,6 +9,10 @@ const { Solar, Lunar } = require("lunar-javascript");
 const { calculateFourPillars, lunarToSolar, getSolarTermsOfYear } = require("manseryeok");
 const { buildAiBrainContext } = require("./dataset_loader");
 const masterAnnualFormat = require("./master_annual_format");
+const annualMonthly = require("./annual_monthly");
+const annualMonthLocks = new Set();
+// A bounded, process-local checkpoint avoids repeating the expensive annual body when only monthly validation fails.
+const annualBasePending = new Map();
 const { PRODUCTS, COMPATIBILITY_PRODUCT_IDS, createOrderStore } = require("./order_store");
 const { buildCompatibilityReport } = require("./compatibility_report");
 const compatibilityRules = require("./compatibility_rules");
@@ -991,6 +995,7 @@ ${sewoon.startInfo}
 }
 
 async function handleAnalyze(req, res) {
+  let annualLockKey=null;
   try {
     const { name, birth, time, gender, calendarType, paidReport, birthCountry = "KR", birthRegion = "서울" } = req.body;
     const timeUnknown = req.body?.timeUnknown === true;
@@ -1171,6 +1176,56 @@ async function handleAnalyze(req, res) {
         boosted_score: 1,
       },
     ];
+
+    // 2027+ annual products must include all twelve verified solar-month windows.
+    // The same active purchase can add monthly analysis to an existing cached report without re-generating its text.
+    const monthlyEnabled=campaignYear>=2027&&paidProductId==="premium_ai_report"&&(paidReport||developerPreview);
+    let monthlyFacts=null;
+    const saveAnnual=(response)=>{
+      if(paidReport&&paidUser)orderStore.saveReportCache({
+        user_id:paidUser.id,product_id:paidProductId,
+        profile:{name,birth,time,gender,calendarType:safeCalendar,timeUnknown,birthCountry,birthRegion},
+        response,ttl_ms:10*365*24*60*60*1000
+      });
+      if(annualLockKey)annualBasePending.delete(annualLockKey);
+      return res.json(response);
+    };
+    const attachMonthly=async(base)=>{
+      try{
+        const months=await annualMonthly.generateMonthly({
+          client,facts:monthlyFacts,
+          guidance:[getPrivateRulesGuidance(),getReconstructedReadingGuidance()].filter(Boolean).join("\n"),
+          natalContext:freeAnalysisEvidence+"\n"+(timeUnknown?"출생시간 미상: 대운·시주 판단 제외":"대운은 해당 구간의 계산 자료와 교운일 미확정 조건만 사용.")
+        });
+        for(const m of months)for(const key of ["analysis","weapon_explanation","opportunity","caution","action"])m[key]=sanitizeCustomerFacingAttribution(m[key]);
+        const addition=annualMonthly.appendMonthlyReport(base.result,months,campaignYear);
+        return {...base,...addition,product_id:paidProductId,campaign_year:campaignYear,analysis_revision:"annual-solar-month-v1",timeUnknown};
+      }catch(error){
+        console.error("연간 월별 분석 검수 실패:",error?.name||"Error",error?.message==="월별 분석 필수 내용 검수 실패"?"필수 내용 검수 실패":"생성 미완료");
+        return null;
+      }
+    };
+    if(monthlyEnabled){
+      const existing=reportPurchase?.report_cache;
+      const eligibleCache=existing?.campaign_year===campaignYear&&existing.calculator_version==="manseryeok-2.0.0"&&!existing.fallback&&typeof existing.result==="string"&&existing.result.trim();
+      if(eligibleCache&&existing.annual_monthly?.version==="solar-month-v1"&&existing.annual_monthly.months?.length===12)return res.json(existing);
+      if(!client)return res.status(503).json({result:"월별 분석 서비스가 일시적으로 준비되지 않았습니다. 추가 결제 없이 다시 시도할 수 있습니다."});
+      if(paidReport){
+        const key=paidUser.id+":"+reportPurchase.order_id;
+        if(annualMonthLocks.has(key))return res.status(409).json({result:"이 리포트를 분석하고 있습니다. 잠시 뒤 구매내역에서 다시 열어주세요."});
+        annualMonthLocks.add(key);annualLockKey=key;
+      }
+      monthlyFacts=annualMonthly.buildMonthlyFacts({year:campaignYear,pillars,daewoon,annual:sewoon.list[0],timeUnknown,hiddenStems,getTenGod});
+      const now=Date.now();
+      for(const [key,pending] of annualBasePending)if(now-pending.at>30*60*1000)annualBasePending.delete(key);
+      const prior=annualLockKey&&annualBasePending.get(annualLockKey);
+      const baseForMonths=eligibleCache?existing:prior?.base;
+      if(baseForMonths){
+        const updated=await attachMonthly(baseForMonths);
+        if(!updated)return res.status(503).json({result:eligibleCache?"월별 분석 검수가 완료되지 않았습니다. 기존 리포트는 그대로이며 추가 결제 없이 다시 시도할 수 있습니다.":"월별 분석 검수가 완료되지 않았습니다. 작성한 연간 본문은 잠시 보관하며 추가 결제 없이 다시 시도할 수 있습니다."});
+        return saveAnnual(updated);
+      }
+    }
 
     if (paidReport && paidProductId === "premium_report") {
       const entryGuidance = String(process.env.SAJUWAR_MASTER_CUSTOM_GUIDANCE || "").trim();
@@ -1683,6 +1738,7 @@ SAJUWAR 해석 원칙:
       });
 
       report = completion.choices[0].message.content;
+      if(monthlyEnabled&&(!String(report||"").trim()||completion.choices[0].finish_reason!=="stop"))throw Error("연간 본문 생성 미완료");
       const shortChapters = findShortPaidReportChapters(report, 2000);
       if (shortChapters.length && process.env.SAJUWAR_EXPAND_REPORT === "true") {
         const expansion = await createChatCompletionWithTimeout({
@@ -1711,9 +1767,11 @@ SAJUWAR 해석 원칙:
           max_tokens: 24000,
           temperature: 0.72,
         });
-        report = expansion.choices[0].message.content;
+        const expanded=expansion.choices[0].message.content;
+        if(!monthlyEnabled||(String(expanded||"").trim()&&expansion.choices[0].finish_reason==="stop"))report=expanded;
       }
     } catch (error) {
+      if(monthlyEnabled){console.error("연간 본문 생성 실패:",error?.name||"Error");return res.status(503).json({result:"연간 리포트 분석이 완료되지 않았습니다. 추가 결제 없이 다시 시도할 수 있습니다."});}
       console.error("GPT 리포트 생성 실패, 로컬 폴백 사용:", error);
       gptFallbackReason = error.message || "GPT report generation failed";
       report = fallbackReport({ name, pillars, daewoon, sewoon });
@@ -1729,6 +1787,15 @@ SAJUWAR 해석 원칙:
       calendarType: safeCalendar,
       calculator_version: "manseryeok-2.0.0",
     };
+    if(monthlyEnabled){
+      if(annualLockKey){
+        while(annualBasePending.size>=12)annualBasePending.delete(annualBasePending.keys().next().value);
+        annualBasePending.set(annualLockKey,{at:Date.now(),base:response});
+      }
+      const updated=await attachMonthly(response);
+      if(!updated)return res.status(503).json({result:"월별 분석 검수가 완료되지 않았습니다. 추가 결제 없이 다시 시도할 수 있습니다."});
+      return saveAnnual(updated);
+    }
     if (gptFallbackReason) {
       response.fallback = true;
       response.fallback_reason = gptFallbackReason;
@@ -1761,7 +1828,7 @@ SAJUWAR 해석 원칙:
       result: "서버 오류가 발생했습니다. 터미널 로그를 확인해주세요.",
       error: error.message,
     });
-  }
+  }finally{if(annualLockKey)annualMonthLocks.delete(annualLockKey);}
 }
 
 function handleManse(req, res) {

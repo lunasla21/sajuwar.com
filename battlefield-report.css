@@ -19,3 +19,15 @@
 .master-art-label span{font-size:9px;color:#d2bfa3}
 .pdf-sheet .master-chapter-art img{width:100%;height:auto;max-height:215px;object-fit:contain}
 .pdf-sheet .master-art-label{padding:6px 10px}
+
+/* Actual month cards, not an invented score or generic mood forecast. */
+.annual-month-intro{padding:15px 14px;margin:0 0 18px;border-left:2px solid #d9b873;background:#2d251a;color:#ead3a4}
+.annual-month-intro p{margin:0!important;font-size:12px}
+.annual-month-grid{display:grid;gap:18px}
+.annual-month-card{border:1px solid #786043;border-radius:12px;padding:18px;background:linear-gradient(145deg,#302820,#141820)}
+.annual-month-card .annual-month-heading{font-size:12px;line-height:1.8;color:#c7bdac;border-bottom:1px solid #a88a5438;padding:0 0 12px;margin:0 0 14px}
+.annual-month-heading strong{display:block;font-size:24px;line-height:1.3;color:#efcf8d;letter-spacing:-.035em}
+.annual-month-card .annual-month-field{font-size:14px;margin:12px 0;line-height:1.9;overflow-wrap:anywhere}
+.annual-month-field b{color:#e7c487;font-size:13px}
+.annual-month-card .annual-month-field:last-child{padding:12px;background:#b8914218;border-left:2px solid #e1bb71}
+@media(min-width:760px){.annual-month-card{padding:25px}}
