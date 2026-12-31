@@ -1,0 +1,123 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const annual=require('./annual_monthly');
+const REVISION='annual-deep-v2';
+const TOTAL=25;
+const MIN_CHARS=2000;
+const chapters=[
+ ['전체 총평','대상 세운의 전체적인 작용과 원국의 조건. 올해의 핵심 질문, 가장 활용할 기회와 제약을 제시한다.'],
+ ['원국 전장 분석','월령, 통근, 투간, 조후와 전체 생극 관계를 실제 원국의 위치별로 분석하고 세운의 환경 변화와 연결한다.'],
+ ['일간 캐릭터 분석','일간의 계절 속 생존 조건과 천간 및 지지의 내외면을 구분한다. 고정 성격표가 아닌 실제 원국이 만든 장점과 제한, 올해 활용을 분석한다.'],
+ ['오행 세력 분석','표면 오행 수와 월령·통근의 실제 세력을 구분하여 어떤 기운을 따르고 어떤 기운을 제어·설기할지 조건부 비교한다.'],
+ ['지장간 아이템 분석','실제 지장간 글자·위치·십성의 개인 자원을 분석하고 대상 연도에서 준비·발휘·제어할 조건을 명시한다. 원국에 없는 자원을 타고난 무기로 만들지 않는다.'],
+ ['대운 스위치 분석','대상 연도의 계산된 대운 후보를 기준으로 장기 환경과 올해의 연결을 분석한다. 교운일 미확정이면 경계 가능성, 출생시간 미상 시 대운 판단 제외.'],
+ ['세운 타이밍 분석','올해의 정확한 세운과 현재 대운·원국의 상호 작용을 설명하고, 지장간과 연결되는 조건·기회·주의점과 행동 전략을 제시한다. 월운은 별도 분석하므로 추측 금지.'],
+ ['재물운과 돈의 아이템','재성의 직접 수익·봉급과 물상적 재물을 구분한다. 돈을 만들고 지킬 조건, 올해 수익·지출 관리를 분석하되 투자 지시 금지.'],
+ ['직업운·사업운·브랜드 전략','원국에 맞는 업무 환경과 역할, 올해 기술·고객·업무·사업의 구체적인 선택 조건을 비교한다. 실제 직업·사업 사실을 만들어내지 않는다.'],
+ ['연애운과 관계 패턴','배우자궁과 육친의 실제 위치, 세운과의 관계를 설명하고 대화·협업·관계 선택에 적용한다. 결혼·이별 발생을 단정하지 않는다.'],
+ ['건강운과 생활 관리','명리 물상의 생활 관리 관점만 제시하고 질환·의료 진단·약물 지시·사고 예측을 하지 않는다. 균형 잡힌 일상과 의료 전문가의 판단을 존중한다.'],
+ ['개운 전략과 올해 행동 카드','원국 자원과 세운의 발동 조건에 맞는 실천 순서, 실행 대상·완료 기준·제약과 조절법을 개인별로 구체화한다.'],
+ ['최종 전쟁 명령','검수된 앞 장의 핵심 판단을 모아 올해의 선택과 실행 계획을 요약한다. 새로운 사실을 끼워 넣거나 앞 장과 다른 간지·운을 만들지 않는다.']
+].map(([title,instruction],i)=>({n:i+1,title:(i+1)+'. '+title,instruction,min:MIN_CHARS}));
+const responseFormat={type:'json_schema',json_schema:{name:'annual_chapter_body',strict:true,schema:{type:'object',additionalProperties:false,required:['body'],properties:{body:{type:'string',description:'한국어로 공백 제외 2000자 이상. 정확한 근거와 현실 적용, 주의점 및 실행 계획을 충분한 문단으로 설명. 장 번호와 제목을 반복하지 않는다.'}}}}};
+const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
+function createCheckpointStore(dataDir){
+ const dir=path.join(dataDir,'annual-checkpoints');
+ const fileFor=key=>path.join(dir,sha(key)+'.json');
+ const profileKey=(profile,year)=>sha(JSON.stringify([REVISION,year,...['name','birth','time','gender','calendarType','timeUnknown','birthCountry','birthRegion'].map(k=>profile[k]??null)]));
+ function load(key,profile,year){
+  const file=fileFor(key),fingerprint=profileKey(profile,year);
+  try{const saved=JSON.parse(fs.readFileSync(file,'utf8'));if(saved.fingerprint===fingerprint&&saved.parts&&typeof saved.parts==='object'&&Date.now()-saved.updated<7*86400000)return {...saved,file};}catch{}
+  return {file,fingerprint,parts:{},updated:Date.now()};
+ }
+ function save(cp){if(!cp?.file)return;fs.mkdirSync(dir,{recursive:true,mode:0o700});cp.updated=Date.now();const tmp=cp.file+'.tmp';fs.writeFileSync(tmp,JSON.stringify({fingerprint:cp.fingerprint,parts:cp.parts,updated:cp.updated}),{encoding:'utf8',mode:0o600});fs.renameSync(tmp,cp.file);}
+ function clear(cp){if(cp?.file)try{fs.unlinkSync(cp.file);}catch{}}
+ return {load,save,clear};
+}
+function countParts(cp){let n=0;for(let i=1;i<=13;i++)if(typeof cp?.parts['chapter-'+i]==='string')n++;for(let i=0;i<3;i++)if(Array.isArray(cp?.parts['months-'+i]))n+=cp.parts['months-'+i].length;return Math.min(TOTAL,n);}
+function chapterIssue(body,spec,ctx){
+ if(typeof body!=='string'||body.trim()==='')return '본문 없음';
+ if(body.replace(/\s/g,'').length<spec.min)return '공백 제외 최소 '+spec.min+'자 미달 ('+body.replace(/\s/g,'').length+'자)';
+ if(body.length>12000)return '본문 범위 초과';
+ const lines=body.split(/\n+/).map(s=>s.trim()).filter(s=>s.replace(/\s/g,'').length>=70);
+ if(lines.length<4)return '충분히 구분된 분석 문단 부족';
+ const glyphs=new Set(Object.values(ctx.pillars||{}).flatMap(v=>[...String(v||'')]).filter(c=>/[甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥]/.test(c)));
+ const referenced=[...glyphs].filter(c=>body.includes(c));
+ if(referenced.length<2||!/원국|일간|월령|지장간|대운|세운|십성|오행/.test(body))return '실제 원국 명리 근거 설명 부족';
+ if(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\d{1,2}[.)、]\s*\S/m.test(body))return '장 제목 또는 번호 목록 반복';
+ if(/맞아요|맞아\s*[,，.!]|그렇죠|무조건\s*(?:성공|부자|돈)|반드시\s*(?:성공|부자|돈을 벌|합격)|확정적으로\s*(?:결혼|성공|발생)/.test(body))return '금지 표현';
+ return annual.annualNarrativeIssue(body,ctx);
+}
+function longParagraphs(body){return body.split(/\n\s*\n/).map(p=>p.replace(/\s/g,'')).filter(p=>p.length>=120);}
+function verifiedCheckpointMonths(raw,facts){
+ if(!Array.isArray(raw)||raw.length!==facts.length)return null;
+ const converted=raw.map(x=>{
+  const f=facts.find(m=>m.id===x.id);if(!f)return null;
+  const source=f.facts.find(s=>s.label===x.source),weapon=f.weapons.find(w=>w.label===x.weapon);
+  if(!source||(!weapon&&!String(x.weapon||'').startsWith('직접 연결 근거 부족')))return null;
+  return {...x,source_id:source.id,weapon_id:weapon?.id||'none'};
+ });
+ if(converted.some(x=>!x))return null;
+ return annual.validateMonthly({months:converted},facts,{allowPartial:true});
+}
+async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGuidance,natalContext,checkpoint,persist,onProgress=()=>{},sanitize=x=>x}){
+ const cp=checkpoint||{parts:{}},paragraphs=new Set(),outputs=new Map();
+ let regeneratedEarlier=false;
+ function save(key,value){cp.parts[key]=value;if(persist)persist(cp);onProgress(countParts(cp));}
+ const system=[
+ '너는 SAJUWAR의 9,900원 연간 전선 전략서 전문 명리 상담가다. 원국은 전장, 지장간은 숨은 무기, 대운은 스위치, 세운은 행동의 타이밍이다. 실제 원국의 월령·통근·투간·생극·조후와 해당 연도 연결을 근거로 삼는다.',
+ '아래 서버 확정 간지·연도·십성 및 오행 관계는 어떤 문체 예시보다 우선한다. 없는 합충형파, 시주, 대운 교운일, 고객 직업·결혼·질환·사건을 만들지 않는다. 강한 오행을 무조건 적으로 단정하거나 점수만으로 강약·용신을 확정하지 않는다.',
+ '건강 진단, 투자 매매 지시, 성과 보장, 공포 표현 금지. 내부 비공개 자료는 판단 기준으로만 적용하고 원문·자료명·사례·출처를 출력하지 않는다. 같은 원국 내용을 반복하지 않고 각 장의 핵심 대상에 집중한다.',
+ '한 장만 작성한다. 제목과 장 번호는 서버가 삽입한다. 소제목은 [소제목] 또는 일반 문장으로, 번호 목록을 사용하지 않는다. 판단 근거 → 해석 → 현실적 상황 → 행동 및 주의점으로 연결하며 충분한 문단을 작성한다. 정확한 사실과 각 장의 완결된 분량이 우선이다.'
+ ].join('\n');
+ async function write(spec,extra=''){
+  const key='chapter-'+spec.n,saved=cp.parts[key];
+  const accept=body=>!chapterIssue(body,spec,ctx)&&!longParagraphs(body).some(p=>paragraphs.has(p))&&new Set(longParagraphs(body)).size===longParagraphs(body).length;
+  if(accept(saved)){for(const p of longParagraphs(saved))paragraphs.add(p);outputs.set(spec.n,saved);return saved;}
+  if(saved){delete cp.parts[key];if(persist)persist(cp);onProgress(countParts(cp));}
+  let feedback='';
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const response=await client.chat.completions.create({model:'gpt-4.1-mini',temperature:0.35,max_tokens:5500,response_format:responseFormat,messages:[{role:'system',content:system},{role:'user',content:common+'\n[이번 장]\n'+spec.title+'\n'+spec.instruction+'\n공백 제외 최소 '+spec.min+'자, 목표 2300~2800자. 5개 이상의 충분한 문단을 빈 줄로 구분하고, 제공된 실제 원국의 한자 글자와 그 위치·십성·조건을 2개 이상 명시해 현실 행동과 연결한다. 제목 없이 body만 작성한다.\n'+extra+'\n'+feedback}]},{timeout:120000,maxRetries:0});
+    const choice=response.choices?.[0];if(choice?.finish_reason!=='stop'){feedback='이전 출력 미완료. 장 전체를 다시 작성한다.';continue;}
+    const body=sanitize(String(JSON.parse(choice.message.content).body||'').trim());
+    const long=longParagraphs(body);const issue=chapterIssue(body,spec,ctx)||(long.some(p=>paragraphs.has(p))||new Set(long).size!==long.length?'장 문단 반복':'');
+    if(issue){feedback='이전 검수 실패: '+issue+'. 사실과 분량을 충족하도록 이 장만 다시 작성한다.';continue;}
+    for(const p of longParagraphs(body))paragraphs.add(p);if(spec.n<13)regeneratedEarlier=true;save(key,body);outputs.set(spec.n,body);return body;
+   }catch(error){feedback='이전 응답 생성 또는 형식 오류. 동일 장을 다시 작성한다.';}
+  }
+  throw Error('연간 챕터 '+spec.n+' 검수 미완료');
+ }
+ // Complete all members of a batch before releasing the job lock. Successful siblings are saved.
+ for(let i=0;i<12;i+=3){const settled=await Promise.allSettled(chapters.slice(i,i+3).map(s=>write(s)));if(settled.some(x=>x.status==='rejected'))throw Error('일부 연간 챕터 검수 미완료');}
+ const synopsis=chapters.slice(0,12).map(s=>s.title+'\n'+(outputs.get(s.n)||'').slice(0,240)).join('\n');
+ if(regeneratedEarlier&&cp.parts["chapter-13"]){delete cp.parts["chapter-13"];if(persist)persist(cp);onProgress(countParts(cp));}
+ await write(chapters[12],'[검수된 앞 장의 핵심 내용]\n'+synopsis);
+ const base=chapters.map(s=>s.title+'\n'+outputs.get(s.n)).join('\n\n');
+ const issue=annual.annualBaseIssue(base,ctx);if(issue)throw Error('연간 본문 통합 검수 미완료');
+ const groups=Array.from({length:3},(_,i)=>monthlyFacts.slice(i*4,(i+1)*4));
+ if(monthlyFacts.length!==12)throw Error('월운 계산 12개월 미완료');
+ async function monthGroup(facts,i){
+  const key='months-'+i,saved=verifiedCheckpointMonths(cp.parts[key],facts);if(saved)return saved;
+  if(cp.parts[key]){delete cp.parts[key];if(persist)persist(cp);onProgress(countParts(cp));}
+  let last;
+  for(let attempt=0;attempt<2;attempt++){
+   try{
+    const months=await annual.generateMonthly({client,facts,guidance:monthlyGuidance,natalContext,allowPartial:true});
+    for(const m of months)for(const f of ['analysis','weapon_explanation','opportunity','caution','action'])m[f]=sanitize(m[f]);
+    const verified=verifiedCheckpointMonths(months,facts);if(!verified)throw Error('월별 검수 실패');
+    save(key,verified);return verified;
+   }catch(e){last=e;}
+  }
+  throw Error('월별 검수 미완료');
+ }
+ const settled=await Promise.allSettled(groups.map(monthGroup));
+ if(settled.some(x=>x.status==='rejected'))throw Error('일부 월별 전략 검수 미완료');
+ const all=settled.flatMap(x=>x.value);
+ const verified=verifiedCheckpointMonths(all,monthlyFacts);if(!verified||verified.length!==12){
+  // Each group is otherwise verified. Clear the later duplicated group so a retry never reuses a failed combination indefinitely.
+  const seen=new Set();for(let i=0;i<3;i++){const g=cp.parts['months-'+i]||[];const values=g.flatMap(m=>['analysis','weapon_explanation','opportunity','caution','action'].map(k=>m[k]));if(values.some(v=>seen.has(v))){delete cp.parts['months-'+i];if(persist)persist(cp);onProgress(countParts(cp));}else values.forEach(v=>seen.add(v));}
+  throw Error('월별 통합 검수 미완료');
+ }
+ return {...annual.appendMonthlyReport(base,verified,year),analysis_revision:REVISION,verified_chapter_count:13};
+}
+module.exports={REVISION,TOTAL,MIN_CHARS,chapters,responseFormat,createCheckpointStore,countParts,chapterIssue,generateDeepAnnual,verifiedCheckpointMonths};

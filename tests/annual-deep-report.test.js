@@ -1,0 +1,29 @@
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const deep=require('../annual_deep_report'),annual=require('../annual_monthly');
+const pillars={year:'己巳',month:'丁丑',day:'庚辰',hour:'壬午'};
+const dayGod=Object.fromEntries([...'甲乙丙丁戊己庚辛壬癸'].map((s,i)=>[s,'편재 정재 편관 정관 편인 정인 비견 겁재 식신 상관'.split(' ')[i]]));
+const ctx={year:2027,pillars,daewoon:{list:[{ganji:'辛巳',startYear:2026,endYear:2035}]},getTenGod:(_,s)=>dayGod[s]};
+const body=Array.from({length:6},(_,i)=>('검수 문단 '+(i+1)+'입니다. 원국 己巳와 庚辰의 주어진 생극 및 2027년 丁未 세운 조건에 따른 명리 해석, 생활에서 확인할 행동을 구분하여 설명합니다. ').repeat(12)).join('\n\n');
+test('deep annual chapter rejects short, generic, repeated numbering and false birth/annual/ten-god/element facts',()=>{
+ const spec=deep.chapters[0];assert.equal(deep.chapters.length,13);assert.equal(deep.MIN_CHARS,2000);assert.equal(deep.chapterIssue(body,spec,ctx),'');
+ assert.match(deep.chapterIssue('짧다',spec,ctx),/분량|미달/);
+ assert.match(deep.chapterIssue(body.replaceAll('己巳','').replaceAll('庚辰','').replaceAll('丁未','').replaceAll('원국','현실'),spec,ctx),/근거|미달/);
+ assert.match(deep.chapterIssue(body+'\n1. 새 장',spec,ctx),/번호/);
+ assert.match(deep.chapterIssue(body+'\n2036년 丁未 세운',spec,ctx),/세운 간지/);
+ assert.match(deep.chapterIssue(body+'\n월주 甲子',spec,ctx),/원국 위치/);
+ assert.match(deep.chapterIssue(body+'\n辛(정재)',spec,ctx),/십성/);
+ assert.match(deep.chapterIssue(body+'\n화생금',spec,ctx),/생극 방향/);
+ assert.match(deep.chapterIssue(body+'\n현재 대운은 庚辰',spec,ctx),/대운 간지/);
+});
+test('checkpoint is persistent and versioned by exact owner/order profile and year, never serves another order',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'annual-checkpoint-unit-'));try{
+ const store=deep.createCheckpointStore(dir),profile={name:'가상',birth:'1990-01-15',time:'12:00',gender:'female',calendarType:'solar',timeUnknown:false,birthCountry:'KR',birthRegion:'서울'};
+ const cp=store.load('account-a:order-1',profile,2027);cp.parts['chapter-1']=body;store.save(cp);
+ const next=deep.createCheckpointStore(dir).load('account-a:order-1',profile,2027);assert.equal(next.parts['chapter-1'],body);assert.equal(deep.countParts(next),1);
+ assert.equal(deep.countParts(store.load('account-b:order-1',profile,2027)),0);
+ assert.equal(deep.countParts(store.load('account-a:order-2',profile,2027)),0);
+ assert.equal(deep.countParts(store.load('account-a:order-1',{...profile,time:'13:00'},2027)),0);
+ assert.equal(deep.countParts(store.load('account-a:order-1',profile,2028)),0);
+ assert.equal(fs.statSync(cp.file).mode&0o777,0o600);store.clear(cp);assert.equal(fs.existsSync(cp.file),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});

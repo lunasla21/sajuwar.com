@@ -36,7 +36,7 @@ test('the full text and web/PDF paragraph path retain all 12 months and the orig
  const container={innerHTML:'',classList:{add(){}},querySelectorAll(){return []},querySelector(){return null}};
  view.render(container,data);assert.equal((container.innerHTML.match(/class="annual-month-card"/g)||[]).length,12);
  for(const m of months){assert.ok(data.result.includes(m.startKst));assert.ok(container.innerHTML.includes(m.startKst));assert.ok(container.innerHTML.includes(m.action));}
- const html=fs.readFileSync(path.join(__dirname,'../report-view.html'),'utf8');assert.match(html,/chapter\.querySelectorAll\("\.chapter-prose p"\)/);assert.match(html,/월별 전략 무료 보강/);
+ const html=fs.readFileSync(path.join(__dirname,'../report-view.html'),'utf8');assert.match(html,/chapter\.querySelectorAll\("\.chapter-prose p"\)/);assert.match(html,/연간 심층 전략 무료 보강/);
  view.render(container,{...data,product_id:'master_intelligence_report'});assert.doesNotMatch(container.innerHTML,/class="annual-month-card"/);
 });
 
