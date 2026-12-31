@@ -19,6 +19,24 @@ const chapters=[
  ['최종 전쟁 명령','검수된 앞 장의 핵심 판단을 모아 올해의 선택과 실행 계획을 요약한다. 새로운 사실을 끼워 넣거나 앞 장과 다른 간지·운을 만들지 않는다.']
 ].map(([title,instruction],i)=>({n:i+1,title:(i+1)+'. '+title,instruction,min:MIN_CHARS}));
 const responseFormat={type:'json_schema',json_schema:{name:'annual_chapter_body',strict:true,schema:{type:'object',additionalProperties:false,required:['body'],properties:{body:{type:'string',description:'한국어로 공백 제외 2000자 이상. 정확한 근거와 현실 적용, 주의점 및 실행 계획을 충분한 문단으로 설명. 장 번호와 제목을 반복하지 않는다.'}}}}};
+// Repeat decision rules, not entire private case reports or duplicate dataset prompts.
+function buildAnnualRuleContext(sections={}){
+ const clip=(s,n)=>String(s||'').trim().slice(0,n);
+ const rule=r=>Object.fromEntries(['if','then','because','safety','exceptions','priority'].filter(k=>r?.[k]!=null).map(k=>[k,clip(typeof r[k]==='object'?JSON.stringify(r[k]):r[k],k==='then'?550:350)]));
+ const jj=Array.isArray(sections.jjussam_method)?sections.jjussam_method:[];
+ const ids=new Set(jj.map(r=>r.rule_id));
+ const master=(Array.isArray(sections.master_rules)?sections.master_rules:[]).filter(r=>!ids.has(r.rule_id));
+ const priority=(Array.isArray(sections.decision_priority)?sections.decision_priority:[]).map(r=>Object.fromEntries(['conflict_type','priority','reason','override_condition','exception'].filter(k=>r[k]!=null).map(k=>[k,clip(typeof r[k]==='object'?JSON.stringify(r[k]):r[k],350)])));
+ const reviews=(Array.isArray(sections.review_dataset)?sections.review_dataset:[]).slice(-10).map(r=>Object.fromEntries(['decision_rule','correction_reason','review_note','reason','analysis_rule','priority'].filter(k=>r[k]!=null).map(k=>[k,clip(typeof r[k]==='object'?JSON.stringify(r[k]):r[k],350)]))).filter(r=>Object.keys(r).length);
+ return [
+  '[쭈쌤 판단 원칙]\n'+JSON.stringify(jj.map(rule)),
+  '[선택 명리 규칙]\n'+JSON.stringify(master.map(rule)),
+  '[판단 우선순위]\n'+JSON.stringify(priority),
+  '[선택 상담 전략]\n'+clip(sections.consultation_strategy,1400),
+  '[선택 행동 전략]\n'+clip(sections.action_strategy,1100),
+  '[승인된 수정 원칙]\n'+JSON.stringify(reviews)
+ ].join('\n\n');
+}
 const sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 function createCheckpointStore(dataDir){
  const dir=path.join(dataDir,'annual-checkpoints');
@@ -120,4 +138,4 @@ async function generateDeepAnnual({client,year,ctx,common,monthlyFacts,monthlyGu
  }
  return {...annual.appendMonthlyReport(base,verified,year),analysis_revision:REVISION,verified_chapter_count:13};
 }
-module.exports={REVISION,TOTAL,MIN_CHARS,chapters,responseFormat,createCheckpointStore,countParts,chapterIssue,generateDeepAnnual,verifiedCheckpointMonths};
+module.exports={REVISION,TOTAL,MIN_CHARS,chapters,responseFormat,buildAnnualRuleContext,createCheckpointStore,countParts,chapterIssue,generateDeepAnnual,verifiedCheckpointMonths};

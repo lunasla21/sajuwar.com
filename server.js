@@ -1210,7 +1210,7 @@ async function handleAnalyze(req, res) {
         "확정 대상 세운: "+JSON.stringify(sewoon.list[0]),
         "대상 연도 대운 후보: "+(timeUnknown?"출생시간 미상: 시주와 대운 판단 제외":JSON.stringify(exactCycles)),
         "교운일은 제공되지 않았다. 실제 구간 밖의 대운이나 사건을 확정하지 않는다.",
-        guidance,aiBrainContext.prompt,goldenDatasetGuidance,reviewDatasetGuidance,
+        guidance,annualDeep.buildAnnualRuleContext(aiBrainContext.sections),
         "위 예시와 내부 자료는 판단 원칙만 적용하고 개인정보, 사례, 문장을 복제하지 않는다. 실제 원국과 확정 대상 세운의 해석 우선."
       ].filter(Boolean).join("\n");
       try{

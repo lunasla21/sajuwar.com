@@ -27,3 +27,7 @@ test('checkpoint is persistent and versioned by exact owner/order profile and ye
  assert.equal(fs.statSync(cp.file).mode&0o777,0o600);store.clear(cp);assert.equal(fs.existsSync(cp.file),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+test('compact chapter context retains actual judgment rules instead of repeating raw private case records',()=>{
+ const t=deep.buildAnnualRuleContext({jjussam_method:[{rule_id:'a',if:'월령 우선',then:'조건 판단',source:'PRIVATE_SOURCE'}],master_rules:[{rule_id:'a',if:'중복'},{rule_id:'b',if:'계절 기준',then:'통근 검토'}],decision_priority:[{reason:'실제 글자 우선'}],golden_dataset:[{content:'RAW_CASE_SECRET'}],consultation_strategy:'현실 선택과 명리 연결',action_strategy:'완료 기준'});
+ assert.match(t,/월령 우선|조건 판단/);assert.match(t,/통근 검토/);assert.match(t,/완료 기준/);assert.doesNotMatch(t,/RAW_CASE_SECRET|PRIVATE_SOURCE|중복/);
+});
