@@ -5,6 +5,15 @@
   const productIds = new Set(productButtons.map(button => button.dataset.product));
   const profileKey = 'sajuwar-compatibility-profile';
   const personKeys = ['a', 'b'];
+  const romanticTypes = new Set(['연애 궁합','결혼 궁합','재회 궁합']);
+  const typeCopy={
+   '연애 궁합':['애정 표현과 만남의 속도, 서로 끌리는 이유와 조율 조건','애정과 소통, 공동 계획, 5년간의 관계 흐름','두 사람의 대운·10년 세운을 연결한 관계 전략'],
+   '결혼 궁합':['부부의 성향, 생활 리듬과 반복 갈등','부부 생활, 공동 재정과 소통, 5년간 관계 흐름','두 사람의 대운·10년 세운을 연결한 부부 전략'],
+   '재회 궁합':['만남의 변화, 반복 갈등과 관계의 경계','관계 회복 조건과 독립적인 선택, 5년간 관계 흐름','두 사람의 대운·10년 세운을 연결한 관계 변화 전략'],
+   '사업 궁합':['협업 성향, 역할과 의사결정 차이','업무 권한, 자원 분담과 5년간 협업 흐름','두 사람의 대운·10년 세운을 연결한 사업 동맹 전략'],
+   '가족 궁합':['가족 안에서의 성향, 기대와 지원 방식','돌봄과 역할, 생활 균형, 5년간 관계 흐름','두 사람의 대운·10년 세운을 연결한 가족 관계 전략'],
+   '인간관계 궁합':['교류의 성향, 신뢰와 의견 차이','협력과 관계의 경계, 5년간 교류 흐름','두 사람의 대운·10년 세운을 연결한 인간관계 전략']
+  };
   const profileFields = { name: 'name', gender: 'gender', calendarType: 'calendar', birth: 'birth', time: 'time' };
   const stems = '甲乙丙丁戊己庚辛壬癸';
   const koreanStems = '갑을병정무기경신임계';
@@ -66,6 +75,11 @@
       form.elements[`${key}name`].addEventListener('input', event => event.target.setCustomValidity(''));
     }
     restoreCheckoutProfile();
+    function updateTypeCopy(){
+      const copy=typeCopy[byId('type').value];if(!copy)return;
+      productButtons.forEach((btn,i)=>{const p=btn.closest('.product').querySelector('p');p.textContent=copy[i]+(i?' · PDF 저장 가능.':'을 살펴봅니다.');});
+    }
+    byId('type').addEventListener('change',updateTypeCopy);updateTypeCopy();
     form.addEventListener('submit', preview);
     for (const button of productButtons) {
       button.addEventListener('click', () => beginCheckout(button.dataset.product));
@@ -130,6 +144,8 @@
 
   function freeReading(report, relationshipType) {
     const people = report.people;
+    const romantic=romanticTypes.has(relationshipType);
+    byId('relation-note').textContent=romantic?'계절·물상·배우자성·일지와 시지를 함께 살피는 전통 명리학의 기초 해석입니다.':'두 원국의 계절·물상·상호 관계와 생활 및 협력 방식을 살피는 전통 명리학의 기초 해석입니다.';
     const stemIndices = people.map(person => indexOfPillarPart(parsePillar(person.pillars.day)[0], stems, koreanStems));
     if (stemIndices.some(index => index < 0)) throw new Error('원국 형식을 확인하지 못했습니다.');
     const [first, second] = stemIndices.map(index => Math.floor(index / 2));
@@ -172,9 +188,9 @@
       { title: '⚔ 두 사람의 무기', body: `${firstPerson.name}의 ${elements[first]} 기질과 ${secondPerson.name}의 ${elements[second]} 기질을 비교합니다. ${elementRelations[difference]}입니다.` },
       { title: '♡ 인연의 연결고리', body: bonds },
       { title: '🛡 관계 생존 전략', body: strategy },
-      ...people.flatMap(person => (person.details || []).map(detail => ({ ...detail, title: `${person.name} · ${detail.title}` }))),
+      ...people.flatMap(person => (person.details || []).filter(detail=>romantic || !/배우자|결혼|부부|시가|친밀감|가족 계획/.test(detail.title+' '+detail.body)).map(detail => ({ ...detail, title: `${person.name} · ${detail.title}` }))),
       ...(report.cross?.details || []),
-      { title: '두 사람의 친밀감', body: report.cross?.intimacy },
+      { title: romantic?'두 사람의 친밀감':'관계의 협력과 신뢰', body: romantic?report.cross?.intimacy:'서로의 기대, 책임과 독립적인 선택 범위를 확인하고 구체적인 상황에서 상대의 의견을 존중해 보세요.' },
       { title: '분석 기준', body: report.notice },
     ];
     byId('details').replaceChildren(...details.map(detail => {
@@ -213,13 +229,28 @@
     }
   }
 
+  const artwork={2:['/assets/sw-master-art-terrain.webp','두 원국의 전장'],4:['/assets/sw-master-art-vault.webp','숨은 아이템'],7:['/assets/sw-master-art-growth.webp','함께 만드는 성장'],11:['/assets/sw-master-art-timing.webp','운의 타이밍'],16:['/assets/sw-master-art-summit.webp','동맹의 장기 목표']};
+  function narrativeParagraph(value){
+    const [label,...rest]=String(value).split('\n');const body=rest.join('\n');
+    if(!body||!['계산 근거','맞춤 통변','성립 조건','실전 작전','주의와 대안'].includes(label))return element('p',value);
+    const wrap=element('div',undefined,label==='계산 근거'?'report-field fact-card':'report-field');
+    wrap.append(element('b',label),element('p',body));return wrap;
+  }
   function renderPaidReport(report) {
+    const enhanced=typeof report.analysis_revision==='string'&&report.analysis_revision.startsWith('compatibility-fact-');
+    document.body.classList.toggle('ai-report',enhanced);
+    byId('ai-cover').hidden=!enhanced;
+    byId('edition-label').hidden=!enhanced;
+    byId('edition-label').textContent=enhanced?'SAJU WAR · AI 맞춤 전략 · '+report.verified_count+'개 항목 검수 완료':'';
+
     byId('report-title').textContent = report.product.name;
     byId('report-type').textContent = report.relationshipType;
     byId('report-people').replaceChildren(...report.people.map((person, index) => chart(person, personKeys[index])));
-    byId('report-sections').replaceChildren(...report.sections.map(section => {
+    byId('report-sections').replaceChildren(...report.sections.map((section,index) => {
       const panel = element('section', undefined, 'panel');
-      panel.append(element('h2', section.title), ...section.paragraphs.map(paragraph => element('p', paragraph)));
+      panel.append(element('h2', enhanced?(index+1)+'. '+section.title:section.title));
+      if(enhanced&&artwork[index]){const [src,caption]=artwork[index];const fig=element('figure',undefined,'ai-art'),img=element('img');img.src=src;img.alt=caption;fig.append(img,element('figcaption',caption+' · 상징 이미지'));panel.append(fig);}
+      panel.append(...section.paragraphs.map(paragraph => enhanced?narrativeParagraph(paragraph):element('p',paragraph)));
       return panel;
     }));
 
@@ -228,8 +259,9 @@
       const row = element('li', undefined, 'panel');
       row.append(element('h3', `${year.year}년 · ${year.ganji}`));
       for (const person of year.people) {
-        const paragraph = element('p');
-        paragraph.append(element('strong', `${person.name} `), person.summary);
+        const paragraph = element('div');
+        paragraph.append(element('strong', `${person.name} `));
+        if(enhanced)paragraph.append(...String(person.summary).split('\n\n').map(narrativeParagraph));else paragraph.append(element('p',person.summary));
         row.append(paragraph);
       }
       return row;
@@ -258,6 +290,29 @@
     }
 
     const query = new URLSearchParams({ product_id: product, order_id: order });
+    const aiBox=byId('ai-upgrade'),aiStart=byId('ai-start'),aiMessage=byId('ai-message'),aiProgress=byId('ai-progress');
+    let aiPoll,aiBusy=false;
+    function showAi(status){
+      clearTimeout(aiPoll);
+      if(!status.supported){aiBox.hidden=true;return;}
+      aiBox.hidden=false;aiStart.hidden=true;
+      aiProgress.hidden=!(status.total>0);aiProgress.max=status.total||1;aiProgress.value=status.completed||0;
+      if(status.state==='done'&&status.report){aiProgress.hidden=true;renderPaidReport(status.report);aiMessage.textContent='AI 맞춤 전략 검수 완료 · 기존 구매권한으로 열람 가능합니다.';return;}
+      if(status.state==='running'){aiMessage.textContent=`${status.completed||0}/${status.total}개 분석 검수 중입니다. 이 화면을 나갔다가 다시 열어도 이어서 확인할 수 있어요.`;aiPoll=setTimeout(refreshAi,3500);return;}
+      if(status.state==='unavailable'){aiMessage.textContent=status.error||'AI 연결 준비 중입니다.';return;}
+      aiMessage.textContent=status.error||(status.completed?'검수된 부분을 이어서 진행합니다.':'현재 기본 리포트를 보실 수 있고, AI 정밀 통변은 추가 결제 없이 시작할 수 있습니다.');
+      aiStart.textContent=status.completed?'남은 분석 이어서 생성':'AI 정밀 분석 시작 · 추가 결제 없음';aiStart.hidden=false;
+    }
+    async function refreshAi(){
+      try{const response=await fetch('/api/compatibility/ai?'+query,{headers:{Authorization:'Bearer '+(localStorage.getItem('sajuwar_auth_token')||'')},cache:'no-store'});if(!response.ok){if(response.status===401||response.status===403){reportView.hidden=true;aiBox.hidden=true;return;}throw Error('status');}showAi(await response.json());}
+      catch{if(!aiBox.hidden){aiMessage.textContent='분석 상태를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요.';aiStart.hidden=false;}}
+    }
+    aiStart.addEventListener('click',async()=>{
+      if(aiBusy)return;aiBusy=true;aiStart.disabled=true;
+      try{const response=await fetch('/api/compatibility/ai',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(localStorage.getItem('sajuwar_auth_token')||'')},body:JSON.stringify({product_id:product,order_id:order})});const data=await response.json();if(!response.ok)throw Error(data.error||'분석 요청 실패');showAi(data);}
+      catch(e){aiMessage.textContent=e.message;aiStart.hidden=false;}
+      finally{aiBusy=false;aiStart.disabled=false;}
+    });
     const returnPath = `/compatibility.html?${new URLSearchParams({ product, order_id: order })}`;
     login.href = `/login.html?${new URLSearchParams({ return: returnPath })}`;
     byId('report-print').addEventListener('click', () => {
@@ -265,6 +320,7 @@
     });
 
     async function loadReport() {
+      clearTimeout(aiPoll);aiBox.hidden=true;
       reportView.hidden = true;
       byId('report-status').hidden = false;
       login.hidden = true;
@@ -300,6 +356,7 @@
           throw new Error(report.error || '궁합 리포트를 불러오지 못했습니다. 다시 시도해 주세요.');
         }
         renderPaidReport(report);
+        await refreshAi();
       } catch {
         message.textContent = '궁합 리포트를 불러오지 못했습니다. 다시 시도해 주세요.';
         retry.hidden = false;
@@ -307,7 +364,7 @@
     }
 
     retry.addEventListener('click', loadReport);
-    window.addEventListener('pagehide', () => { reportView.hidden = true; });
+    window.addEventListener('pagehide', () => { clearTimeout(aiPoll);reportView.hidden = true; });
     window.addEventListener('pageshow', event => { if (event.persisted) loadReport(); });
     loadReport();
   }

@@ -125,6 +125,7 @@ app.use((req, res, next) => {
     requestPath === "/review_dataset.jsonl" ||
     requestPath === "/compatibility_rules.js" ||
     requestPath === "/compatibility_report.js" ||
+    ["/compatibility_ai.js", "/compatibility_ai_routes.js", "/tests/compatibility-ai.test.js", "/tests/compatibility-ai-routes.test.js"].includes(requestPath) || requestPath.includes("/compatibility-ai/") ||
     requestPath === "/consultation_answer.js" || requestPath === "/tests/consultation.test.js" || requestPath === "/free_battle_story.js" || requestPath === "/admin_push.js" || requestPath.includes("/.admin-push/") ||
     ["/inicis_routes.js","/inicis_crypto.js","/pg_settings.js"].includes(requestPath) ||
     requestPath.startsWith("/data/") ||
@@ -2692,6 +2693,36 @@ app.get("/api/compatibility/report", (req, res) => {
   } catch (_) {
     return res.status(500).json({ error: "궁합 리포트를 불러오지 못했습니다. 잠시 후 다시 시도해주세요." });
   }
+});
+
+// Additive AI upgrade route. Legacy report and purchase paths are unchanged.
+function compatibilityAiContext(user,product_id,order_id){
+  const order=orderStore.findOrder(order_id);
+  if(!order||order.user_id!==user.id||order.product_id!==product_id||!orderStore.hasPurchase({user_id:user.id,product_id,order_id}))return null;
+  const purchase=orderStore.getPurchase({user_id:user.id,product_id,order_id});
+  const profile=purchase?.compatibility_profile;if(!profile)return null;
+  const {relationshipType}=profile,people=profile.people.map(calculateCompatibilityPerson);
+  const union=product_id==="compatibility_union",yearCount=union?10:product_id==="compatibility_master"?5:0;
+  const startYear=Number(getKoreaDateParts(new Date(order.confirmed_at||order.ordered_at)).year);
+  const years=yearCount?makeSewoon(startYear).list.slice(0,yearCount):[];
+  // Both traditional directions are represented for unspecified gender; no choice is inferred.
+  const cycles=yearCount?people.map(({gender,eightChar})=>gender!=="unspecified"
+    ?[{label:"",list:makeDaewoon(eightChar,gender,14).list}]
+    :[{label:"전통 남성 기준 ",list:makeDaewoon(eightChar,"male",14).list},{label:"전통 여성 기준 ",list:makeDaewoon(eightChar,"female",14).list}]):[];
+  const base=buildCompatibilityReport({product:PRODUCTS[product_id],people,relationshipType,years,cycles:union?cycles:null,getTenGod,stemElement});
+  return {profile,startYear,people,relationshipType,years,cycles,getTenGod,stemElement,base};
+}
+function compatibilityApprovedHints(type){
+  const romantic=["연애 궁합","결혼 궁합","재회 궁합"].includes(type);
+  const ids=new Set(["JJ-DAY-0001","JJ-POS-0001","JJ-CONTEXT-0001","JJ-TIMELINE-0001","JJ-EVENT-0001","JJ-METHOD-0001",...(romantic?["JJ-REL-0001","JJ-REL-0003"]:["JJ-BUSINESS-0001"])]);
+  try{return fs.readFileSync(path.join(masterRulesPath,"jjussam_method_rules.jsonl"),"utf8").split(/\r?\n/).filter(Boolean).flatMap(line=>{try{return[JSON.parse(line)];}catch{return[];}}).filter(r=>ids.has(r.rule_id)).map(r=>String(r.then||"").slice(0,260)).join("\n");}catch{return "";}
+}
+require("./compatibility_ai_routes").registerCompatibilityAiRoutes(app,{
+  getContext:compatibilityAiContext,requireLogin,client,
+  dataDir:process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),
+  enabled:process.env.SAJUWAR_COMPATIBILITY_AI_ENABLED==="true",
+  active:(user_id,product_id,order_id)=>orderStore.hasPurchase({user_id,product_id,order_id}),
+  hints:compatibilityApprovedHints
 });
 
 

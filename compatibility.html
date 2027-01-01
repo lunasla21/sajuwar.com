@@ -19,14 +19,21 @@ body{background:radial-gradient(ellipse at 0 15%,#49191b66,transparent 40%),radi
 .report-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:22px}
 .report-actions button{width:auto;margin:0}
 @media(max-width:520px){.product-grid,.report-people{grid-template-columns:1fr}.report-actions button{width:100%}}
+.ai-upgrade{border:1px solid #ad8954;background:linear-gradient(135deg,#262019,#11141a);border-radius:14px;margin:18px 0;padding:18px}.ai-upgrade progress{width:100%;accent-color:#e7c17a}.ai-upgrade button{background:#f5d587;color:#15110d}.report-heading .edition-label{color:#edca91;letter-spacing:.01em;font-weight:700;font-size:13px;overflow-wrap:normal}.ai-report{background:radial-gradient(ellipse at 50% 0,#44322055,transparent 45%),#0e0f0d}.ai-report .report-people .panel.a{background:linear-gradient(145deg,#38231e,#201b18)}.ai-report .report-people .panel.b{background:linear-gradient(145deg,#262d24,#201b18)}
+.ai-cover{margin:0 0 22px}.ai-cover img,.ai-art img{width:100%;display:block;border-radius:10px;aspect-ratio:16/9;object-fit:cover}.ai-cover figcaption,.ai-art figcaption{font-size:12px;color:#c7baaa;text-align:center;padding:6px}.ai-art{margin:16px 0}.ai-report .report-sections .panel,.ai-report .timeline .panel{background:#191817;border-color:#8b7047}.ai-report .fact-card{background:linear-gradient(140deg,#2e281e,#211d18);padding:13px;border-left:3px solid #d6ad69;border-radius:5px;color:#eddbba;font-size:14px}.report-field b{display:block;color:#e7c17a;margin-bottom:6px}.report-field{margin:18px 0;line-height:1.8}.ai-report .report-sections p,.ai-report .timeline p{padding:0}.ai-report .report-sections .panel{padding:20px}
 @page{size:A4;margin:16mm}
 @media print{
   body.order-view,body.order-view main{background:white;color:#151515;margin:0;padding:0;max-width:none;font-size:11pt}
-  .order-view main>header,.order-view #report-status,.order-view .report-actions{display:none!important}
+  .order-view main>header,.order-view #report-status,.order-view .report-actions,.order-view .ai-upgrade{display:none!important}
   .order-view .report-heading h1,.order-view h2,.order-view h3,.order-view small,.order-view .note,.order-view .weapon{color:#222;text-shadow:none}
   .order-view .panel,.order-view .pillar{background:white;color:#151515;box-shadow:none;border-color:#bbb}
   .order-view .report-people{grid-template-columns:repeat(2,minmax(0,1fr));break-inside:avoid}
   .order-view section{margin:18px 0}
+  .ai-report .report-sections .panel,.ai-report .timeline .panel{background:white;border-color:#c6a976}
+  .ai-report .fact-card{background:#f7f1e5!important;color:#302313;break-inside:avoid}
+  .ai-report .report-field b,.order-view .report-heading .edition-label{color:#836027}
+  .ai-cover,.ai-art{break-inside:avoid}.ai-cover figcaption,.ai-art figcaption{color:#555}
+  .report-field{orphans:3;widows:3}
   .order-view h2,.order-view h3{break-after:avoid}
   .order-view .timeline li{break-inside:avoid}
 }
@@ -76,7 +83,7 @@ body{background:radial-gradient(ellipse at 0 15%,#49191b66,transparent 40%),radi
           <h3 id="headline"></h3>
           <p id="reading"></p>
           <div id="details"></div>
-          <p class="note">계절·물상·배우자성·일지와 시지를 함께 살피는 전통 명리학의 기초 해석입니다.</p>
+          <p class="note" id="relation-note">계절·물상·배우자성·일지와 시지를 함께 살피는 전통 명리학의 기초 해석입니다.</p>
         </div>
       </section>
     </section>
@@ -125,11 +132,18 @@ body{background:radial-gradient(ellipse at 0 15%,#49191b66,transparent 40%),radi
         <a href="/compatibility.html">궁합 서비스로 돌아가기</a>
       </div>
     </div>
+    <section id="ai-upgrade" class="ai-upgrade" aria-labelledby="ai-title" hidden>
+      <h2 id="ai-title">AI 맞춤 궁합 전략</h2>
+      <p id="ai-message" role="status"></p>
+      <progress id="ai-progress" value="0" max="1" hidden></progress>
+      <button id="ai-start" type="button" hidden>AI 정밀 분석 시작 · 추가 결제 없음</button>
+    </section>
     <article id="paid-report" aria-labelledby="report-title" hidden>
       <div class="report-heading">
-        <small id="report-type"></small>
+        <small id="report-type"></small><p id="edition-label" class="edition-label" hidden></p>
         <h1 id="report-title" tabindex="-1"></h1>
       </div>
+      <figure id="ai-cover" class="ai-cover" hidden><img src="/assets/sw-compat-alliance-bridge.webp" alt="두 전략가와 서로 연결되는 황금빛 길"><figcaption>운명의 동맹 · 상징 이미지</figcaption></figure>
       <section aria-labelledby="report-people-title">
         <h2 id="report-people-title">두 사람의 원국</h2>
         <div id="report-people" class="grid report-people"></div>
