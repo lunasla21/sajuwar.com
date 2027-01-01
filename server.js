@@ -2719,7 +2719,7 @@ function compatibilityApprovedHints(type){
 }
 require("./compatibility_ai_routes").registerCompatibilityAiRoutes(app,{
   getContext:compatibilityAiContext,requireLogin,client,
-  dataDir:process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),
+  dataDir:process.env.SAJUWAR_COMPATIBILITY_AI_DATA_DIR||process.env.SAJUWAR_DATA_DIR||path.join(__dirname,"data"),
   enabled:process.env.SAJUWAR_COMPATIBILITY_AI_ENABLED==="true",
   active:(user_id,product_id,order_id)=>orderStore.hasPurchase({user_id,product_id,order_id}),
   hints:compatibilityApprovedHints
